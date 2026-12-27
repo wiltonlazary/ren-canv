@@ -77,6 +77,32 @@ describe('ren canv paint', () => {
     doc.close();
   });
 
+  it('draws what a box of no height holds past its start or above it, as past its end', () => {
+    const doc = page();
+    const mark = () => (
+      <View style={{ width: 0, height: 0, shrink: 0, align: 'center', justify: 'center' }}>
+        <View style={{ width: 8, height: 8, shrink: 0, background: '#ff0000' }} />
+      </View>
+    );
+    render(() => (
+      <View style={{ padding: 40 }}>
+        <View style={{ width: 0, height: 0, direction: 'row', justify: 'end' }}>
+          {mark()}
+          <View style={{ width: 20, shrink: 0 }} />
+        </View>
+        <View style={{ width: 0, height: 0, justify: 'end' }}>
+          <View style={{ width: 8, height: 8, shrink: 0, background: '#0000ff' }} />
+        </View>
+      </View>
+    ), doc);
+    doc.present();
+    assert.deepEqual(named(doc, 'rect').filter(c => c[5] === '#ffff0000' || c[5] === '#ff0000ff'), [
+      ['rect', 16, 36, 24, 44, '#ffff0000'],
+      ['rect', 40, 32, 48, 40, '#ff0000ff'],
+    ]);
+    doc.close();
+  });
+
   it('outlines a Shape rect or round with a stroke, as SVG does, and fills it without', () => {
     const doc = page();
     render(() => (

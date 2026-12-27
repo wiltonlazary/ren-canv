@@ -1169,10 +1169,12 @@ export class Painter {
     const reach = r.shColor !== -1 ? r.shBlur + Math.max(Math.abs(r.shX), Math.abs(r.shY)) : 0;
     // Out of view: nothing to draw, unless a child placed out of the flow
     // may show where its parent does not, or its content overflows its box
-    // into view (a box of no height holding text), and no clip hides it.
+    // into view, and no clip hides it. A box of no height is walked for what
+    // it holds: `content` measures past its end only, not past its start or
+    // above it.
     const hidden = item.h <= 0 || bottom + reach <= this.top || top - reach >= this.bottom;
     // An item with no box (display: contents) is empty where its children are not.
-    if (hidden && !item.pins && !r.contents && (r.clip || (!item.placed && !(item.content > item.h && top0 + item.content > this.top && top < this.bottom)))) return;
+    if (hidden && !item.pins && !r.contents && (r.clip || (!item.placed && (item.h > 0 || item.first === null) && !(item.content > item.h && top0 + item.content > this.top && top < this.bottom)))) return;
     const kind = item.kind;
     const input = kind === EDIT || kind === ACTION;
     const state = this.state;
