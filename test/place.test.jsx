@@ -8,7 +8,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { $root, $signal, $read, $write } from 'rrx-core';
-import { View, Label, Edit, Scroll, Action, Portal, Show, $active, $moves } from 'ren-core';
+import { View, Label, Edit, Scroll, Action, Portal, Show, $active, $moves, $resizes } from 'ren-core';
 import { Document, render, loadLayout, remoteLayout, serveLayout } from 'ren-canv';
 import { closeAfter } from './fixtures/after.js';
 
@@ -528,6 +528,56 @@ describe('ren canv placement and stacking', () => {
     assert.equal(heard.length, count, 'stopped with its owner');
     assert.equal(doc.moving.size, 0);
     doc.close();
+  });
+
+  it('hears an item\'s moves and sizes on the canvas it is on, from a view on any canvas of the root', () => {
+    for (const [from, of] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+      const root = $root('canvases');
+      const lead = $signal(root, 10);
+      const height = $signal(root, 20);
+      const open = $signal(root, false);
+      const docs = [new Probe(), new Probe()];
+      /** @type {any[]} */
+      const items = [];
+      /** @type {string[]} */
+      const heard = [];
+      const Follow = () => {
+        $moves(items[of], e => heard.push(`move ${e.y}`));
+        $resizes(items[of], e => heard.push(`size ${e.height}`));
+        return null;
+      };
+      docs.forEach((doc, i) =>
+        render(() => (
+          <View>
+            <View style={() => ({ height: $read(lead) })} />
+            <View ref={(/** @type {any} */ n) => (items[i] = n)} style={() => ({ height: $read(height) })} />
+            <Show when={() => i === from && $read(open)}>
+              <Follow />
+            </Show>
+          </View>
+        ), doc, { root }),
+      );
+      const present = () => docs.forEach(doc => doc.present());
+      const what = `canvas ${of}'s item, from a view on canvas ${from}`;
+      present();
+      $write(open, true);
+      present();
+      heard.length = 0;
+      $write(lead, 30);
+      present();
+      $write(height, 25);
+      present();
+      assert.deepEqual(heard, ['move 30', 'size 25'], what);
+      $write(open, false);
+      $write(lead, 0);
+      $write(height, 5);
+      present();
+      assert.deepEqual(heard, ['move 30', 'size 25'], `${what}: stopped with its owner`);
+      for (const doc of docs) {
+        assert.deepEqual([doc.moving.size, doc.resizing.size], [0, 0], what);
+        doc.close();
+      }
+    }
   });
 
   it('places a fixed item against the viewport, over the page\'s scroll and its parent\'s clip', () => {

@@ -574,8 +574,10 @@ export class Document {
     this.damage = true;
   }
 
-  /** @param {Item} node @param {string} name @param {(event: any) => void} handler */
+  /** @param {Item} node @param {string} name @param {(event: any) => void} handler @returns {() => void} */
   listen(node, name, handler) {
+    // An item of another canvas (a view of the same root follows it): heard there, where it is laid out and painted.
+    if (node.owner instanceof Document && node.owner !== this) return node.owner.listen(node, name, handler);
     const listener = { name, fn: handler };
     if (node.events === null) node.events = [];
     node.events.push(listener);

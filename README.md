@@ -613,7 +613,8 @@ canvases: the event names, fields and semantics are the DOM's.
   (the first, where it was when the listening started, is only noted) and
   tells `{ type: 'move', x, y }`, whatever moved it: a layout shift, a
   scroll, a transform, an animation. It measures nothing on a frame that
-  does not paint.
+  does not paint. An item on another canvas, followed from a view of the
+  same root, is listened to by that canvas's Document, whatever the event.
 - **Cursor.** The portable style's `cursor` shows on the canvas over the
   item, as the DOM shows it: a state style's while the item is in that
   state (`focus` over `press` over `hover`, as they overlay), else its own,
