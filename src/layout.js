@@ -1827,6 +1827,7 @@ export class Boxes {
     this.wrapping.delete(item);
     this.reaching.delete(item);
     this.fitting.delete(item);
+    this.pinned.delete(item);
     item.node = 0;
     item.inner = 0;
     item.pieces = [];

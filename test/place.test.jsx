@@ -585,6 +585,34 @@ describe('ren canv placement and stacking', () => {
     doc.close();
   });
 
+  it('lets go of a fixed item that left, and sizes one that comes back by the viewport', () => {
+    const doc = new Probe({ width: 480, height: 360 });
+    const root = $root('fixed');
+    const open = $signal(root, false);
+    /** @type {any} */
+    let item = null;
+    /** The same View each time it shows. @type {any} */
+    let kept = null;
+    const Fixed = () => (kept ??= <View ref={(/** @type {any} */ n) => (item = n)} style={{ position: 'fixed', inset: 0 }}><View style={{ position: 'fixed', top: 0, left: 0, width: 5, height: 5 }} /></View>);
+    render(() => (
+      <View>
+        <Show when={open}>
+          <View><Fixed /></View>
+        </Show>
+      </View>
+    ), doc, { root });
+    for (let i = 0; i < 3; i++) {
+      $write(open, true);
+      doc.present();
+      assert.deepEqual([doc.boxes.pinned.size, rect(item)], [2, [0, 0, doc.width, 360]], `shown ${i + 1} times`);
+      $write(open, false);
+      doc.present();
+      assert.equal(doc.boxes.pinned.size, 0, 'the engine holds none of what left the scene');
+      doc.resize(480 - i, 360);
+    }
+    doc.close();
+  });
+
   it('sizes a fixed item in the page by the viewport less the page\'s scrollbar', () => {
     const doc = new Probe({ width: 200, height: 100 });
     /** @type {any} */
