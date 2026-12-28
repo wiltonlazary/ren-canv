@@ -487,14 +487,15 @@ export class Document {
 
   /**
    * Where a box of the page shows on screen, relative to the canvas's
-   * offset parent: for the native text entry over the focused Edit. A page
-   * drawn straight on the canvas is at the canvas's offset; one drawn
-   * elsewhere (a panel in a 3D scene) projects it.
+   * offset parent, for the native text entry over the focused Edit; to the
+   * canvas itself without one (`canvas` null), for what opens over the canvas
+   * against an item. A page drawn straight on the canvas is at the canvas's
+   * offset; one drawn elsewhere (a panel in a 3D scene) projects it.
    * @param {any} canvas @param {number} x @param {number} y @param {number} right @param {number} bottom
    * @returns {[number, number, number, number]} left, top, width, height
    */
   screen(canvas, x, y, right, bottom) {
-    return [(canvas.offsetLeft ?? 0) + x, (canvas.offsetTop ?? 0) + y, right - x, bottom - y];
+    return [(canvas?.offsetLeft ?? 0) + x, (canvas?.offsetTop ?? 0) + y, right - x, bottom - y];
   }
 
   /**
