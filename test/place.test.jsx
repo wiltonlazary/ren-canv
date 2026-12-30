@@ -393,6 +393,43 @@ describe('ren canv placement and stacking', () => {
     doc.close();
   });
 
+  it('leaves its bars out of clientWidth and clientHeight, as the DOM does, and scrolls to its content\'s end past them', () => {
+    const doc = new Probe();
+    /** @type {any[]} */
+    const boxes = [];
+    const box = (/** @type {any} */ axis, /** @type {Record<string, any>} */ style = {}) => (
+      <Scroll ref={(/** @type {any} */ n) => boxes.push(n)} axis={axis} style={{ width: 100, height: 60, shrink: 0, ...style }}>
+        <View style={{ width: 300, height: 200, shrink: 0 }} />
+      </Scroll>
+    );
+    render(() => (
+      <View style={{ direction: 'column', align: 'start' }}>
+        {box('both')}
+        {box('y')}
+        {box('x')}
+        {box('both', { border: 2 })}
+        {box('both', { scrollbarWidth: 'none' })}
+      </View>
+    ), doc);
+    doc.present();
+    // The theme's bar is 8 px: down the right of what scrolls down, along the bottom of what scrolls across.
+    assert.deepEqual(boxes.map(n => [n.clientWidth, n.clientHeight]), [[92, 52], [92, 60], [100, 52], [88, 48], [100, 60]]);
+    for (const n of boxes) {
+      n.scrollTop = 1000;
+      n.scrollLeft = 1000;
+    }
+    assert.deepEqual(boxes.map(n => [n.scrollLeft, n.scrollTop]), [[208, 148], [0, 140], [200, 148], [212, 152], [200, 140]]);
+    doc.present();
+    const [both] = boxes;
+    const [outer, inner] = [both.getBoundingClientRect(), both.first.getBoundingClientRect()];
+    assert.deepEqual([outer.right - inner.right, outer.bottom - inner.bottom], [8, 8], 'the end of its content clear of both bars');
+    // Scrolled to its end, each thumb ends where its track does.
+    const track = doc.commands().filter(c => c[0] === 'rect' && (c[1] === 92 || c[2] === 52) && c[4] <= 60);
+    const thumb = doc.commands().filter(c => c[0] === 'round' && c[4] <= 60);
+    assert.deepEqual([thumb[0][4] + 1, thumb[1][3] + 1], [track[0][4], track[1][3]], 'both thumbs at their ends');
+    doc.close();
+  });
+
   it('takes a size prop that is not a finite number as unset, and draws text at most 10000 px', (/** @type {import('node:test').TestContext} */ t) => {
     const doc = new Probe();
     closeAfter(t, () => doc.close());

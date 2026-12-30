@@ -824,14 +824,14 @@ export class Item {
     return Math.max(this.contentW, this.clientWidth);
   }
 
-  /** The width inside its border, as an element's. */
+  /** The width inside its border and beside the bar it scrolls down by, as an element's. */
   get clientWidth() {
-    return Math.max(0, this.w - this.r.bL - this.r.bR);
+    return Math.max(0, this.w - this.r.bL - this.r.bR - (this.kind === SCROLL && this.axis !== 1 ? this.r.bar : 0));
   }
 
-  /** The height inside its border, as an element's. */
+  /** The height inside its border and above the bar it scrolls across by, as an element's. */
   get clientHeight() {
-    return Math.max(0, this.h - this.r.bT - this.r.bB);
+    return Math.max(0, this.h - this.r.bT - this.r.bB - (this.kind === SCROLL && this.axis !== 0 ? this.r.bar : 0));
   }
 
   /**

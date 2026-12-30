@@ -513,7 +513,7 @@ canvases: the event names, fields and semantics are the DOM's.
   that is not focusable), `blur()`,
   `setPointerCapture`, `getBoundingClientRect()`, on a Scroll
   `scrollTop` and `scrollLeft` (settable), `scrollHeight`, `scrollWidth`,
-  `clientHeight`, `clientWidth` (a Scroll scrolls along its `axis`: `'y'`
+  `clientHeight`, `clientWidth` (inside its border and its bars; a Scroll scrolls along its `axis`: `'y'`
   by default, `'x'` or `'both'`, with a bar along each; the wheel's
   `deltaX`, and Shift with the wheel, scroll across), on a Label
   `offsetAt(x, y)` (the offset in its text nearest a point of the surface,

@@ -1429,9 +1429,9 @@ export class Painter {
     if (item.kind === SCROLL) {
       const down = item.axis !== 1;
       const across = item.axis !== 0;
-      // It scrolls as far as its content reaches past the room inside its border.
-      dy = down ? Math.min(Math.max(0, item.content - (bottom - top - r.bT - r.bB)), Math.max(0, item.offset)) : 0;
-      dx = across ? Math.min(Math.max(0, item.contentW - (w - r.bL - r.bR)), Math.max(0, item.offsetX)) : 0;
+      // It scrolls as far as its content reaches past the room inside its border and its bars.
+      dy = down ? Math.min(Math.max(0, item.content - (bottom - top - r.bT - r.bB - (across ? r.bar : 0))), Math.max(0, item.offset)) : 0;
+      dx = across ? Math.min(Math.max(0, item.contentW - (w - r.bL - r.bR - (down ? r.bar : 0))), Math.max(0, item.offsetX)) : 0;
       // Right to left, it scrolls from its right and keeps its bar on its left.
       const back = r.dir === 1;
       if (back) dx = -dx;
@@ -1631,10 +1631,13 @@ export class Painter {
     // The axes it scrolls along: down, across, or both.
     const down = item.axis !== 1;
     const across = item.axis !== 0;
-    // It scrolls as far as its content reaches past the room inside its border.
-    const limit = down ? Math.max(0, item.content - (h - r.bT - r.bB)) : 0;
+    const bar = r.bar;
+    const barX = down ? bar : 0;
+    const barY = across ? bar : 0;
+    // It scrolls as far as its content reaches past the room inside its border and its bars.
+    const limit = down ? Math.max(0, item.content - (h - r.bT - r.bB - barY)) : 0;
     const offset = Math.min(limit, Math.max(0, item.offset));
-    const limitX = across ? Math.max(0, item.contentW - (w - r.bL - r.bR)) : 0;
+    const limitX = across ? Math.max(0, item.contentW - (w - r.bL - r.bR - barX)) : 0;
     const offsetX = Math.min(limitX, Math.max(0, item.offsetX));
     // Right to left, it scrolls from its right (its content moves right) and keeps its bar on its left.
     const back = r.dir === 1;
@@ -1642,9 +1645,6 @@ export class Painter {
     const { left: l, top: t, right: rt, bottom: b } = this;
     if (r.events) this.regions.add(item, Math.max(x, l), Math.max(top, t), Math.min(x + w, rt), Math.min(bottom, b), x, top);
     // Its content stops at its bars (none with scrollbarWidth 'none').
-    const bar = r.bar;
-    const barX = down ? bar : 0;
-    const barY = across ? bar : 0;
     this.clip(x + r.bL + (back ? barX : 0), top + r.bT, x + w - r.bR - (back ? 0 : barX), bottom - r.bB - barY, r);
     // Its scrollport is the one sticky items below are held in, and they are held within its content.
     const port = this.port;
@@ -1690,7 +1690,7 @@ export class Painter {
     const thumb = r.thumb >= 0 ? r.thumb : (item.get('thumb') ?? theme.muted);
     if (limit > 0 && bar > 0) {
       const inner = h - r.bT - r.bB - barY;
-      const length = Math.max(24, (inner * inner) / (item.content - barY));
+      const length = Math.max(24, (inner * inner) / item.content);
       const start = top + r.bT + ((inner - length) * offset) / limit;
       const side = back ? x + r.bL + bar : right;
       frame.rect(side - bar, top + r.bT, side, low - barY, track);
@@ -1699,7 +1699,7 @@ export class Painter {
     if (limitX > 0 && bar > 0) {
       // The bar across, along its bottom (from its right at its start, right to left).
       const inner = w - r.bL - r.bR - barX;
-      const length = Math.max(24, (inner * inner) / (item.contentW - barX));
+      const length = Math.max(24, (inner * inner) / item.contentW);
       const from = x + r.bL + (back ? barX : 0);
       const start = from + ((inner - length) * (back ? limitX - offsetX : offsetX)) / limitX;
       frame.rect(from, low - bar, from + inner, low, track);
