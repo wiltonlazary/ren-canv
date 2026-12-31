@@ -50,7 +50,8 @@ import { argb, styled } from 'ren-core/host';
  * Where an Action's caption sits in its content box (`cw` by `ch`), as
  * the DOM lays it out: one flex item (a column unless its direction is a
  * row), placed along by `justify` (the center unset) and across by
- * `align`; stretched across, as wide as the box, else as its widest line.
+ * `align` (from the right along a line, right to left); stretched across,
+ * as wide as the box, else as its widest line.
  * Its rows (split at line breaks: one string for one line), and its left,
  * top and width from the content box's origin.
  * @param {Fonts} fonts @param {string} text @param {Resolved} r @param {number} cw @param {number} ch
@@ -71,11 +72,11 @@ export function captionOf(fonts, text, r, cw, ch) {
   };
   if (r.row) {
     const width = wide();
-    return [rows, (cw - width) * along, (ch - tall) * across, width];
+    return [rows, (cw - width) * (r.dir === 1 ? 1 - along : along), (ch - tall) * across, width];
   }
   if (a === 3) return [rows, 0, (ch - tall) * along, cw];
   const width = wide();
-  return [rows, (cw - width) * across, (ch - tall) * along, width];
+  return [rows, (cw - width) * (r.dir === 1 ? 1 - across : across), (ch - tall) * along, width];
 }
 
 /**

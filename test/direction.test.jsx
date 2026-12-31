@@ -9,7 +9,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { $root, $signal, $read, $write } from 'rrx-core';
-import { $active, View, Label, Edit, Scroll } from 'ren-core';
+import { $active, View, Label, Edit, Scroll, Action } from 'ren-core';
 import { serve } from 'ren-core/worker';
 import { connect } from 'ren-core/remote';
 import { Document, render, loadLayout, remoteLayout, serveLayout } from 'ren-canv';
@@ -144,6 +144,33 @@ describe('ren canv base direction', () => {
     doc.release(191, 10);
     assert.equal(edit.selectionStart, 2, 'past ב, at its left');
     doc.close();
+  });
+
+  it("places an Action's own text by justify and align from the right, right to left, and finds the characters pressed there", () => {
+    /** The left of `ab` (10 wide) in an Action 100 wide padded 10. @param {any} style @param {'ltr' | 'rtl'} dir */
+    const left = (style, dir) => {
+      /** @type {any} */
+      let item = null;
+      const doc = page(() => (
+        <View dir={dir} style={{ width: 300, ...T }}>
+          <Action ref={(/** @type {any} */ n) => (item = n)} text="ab" style={{ position: 'absolute', left: 0, top: 0, width: 100, padding: 10, border: 0, ...style }} />
+        </View>
+      ));
+      const x = Number(texts(doc)[0][1]);
+      assert.deepEqual([1, 6].map(dx => doc.textAt(x + dx, 20, false, false, item)?.[1]), [0, 1], 'the point on each character finds it');
+      doc.close();
+      return x;
+    };
+    for (const [style, ltr, rtl] of /** @type {[any, number, number][]} */ ([
+      [{ direction: 'row', justify: 'start' }, 10, 80],
+      [{ direction: 'row', justify: 'between' }, 10, 80],
+      [{ direction: 'row', justify: 'end' }, 80, 10],
+      [{ direction: 'row' }, 45, 45],
+      [{ align: 'start' }, 10, 80],
+      [{ align: 'end' }, 80, 10],
+      [{ align: 'center' }, 45, 45],
+      [{ align: 'stretch', textAlign: 'start' }, 10, 80],
+    ])) assert.deepEqual([left(style, 'ltr'), left(style, 'rtl')], [ltr, rtl], JSON.stringify(style));
   });
 
   it('scrolls a right-to-left one-line Edit to show its caret from the right', () => {
