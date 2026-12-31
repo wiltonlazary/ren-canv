@@ -700,6 +700,8 @@ export class Document {
       ly = hits.py;
     }
     const e = new Pointer(type, x, y, target, lx - ox, ly - oy, info, this.primaryOf(info));
+    // Named in `prevent`, as ren-dom cancels it: before the handlers, which hear it prevented.
+    if (type === 'pointerdown' && prevents(target, type)) e.preventDefault();
     for (let n = /** @type {Item | null} */ (target); n !== null && !e.stopped; n = n.parent) {
       if (!n.pointers) continue;
       e.currentTarget = n;
@@ -1492,6 +1494,13 @@ export class Document {
     return this.clicks;
   }
 
+  /**
+   * A press nothing prevented is about to do its default (the focus, the
+   * caret, a selection), after its pointer handlers. A host of several
+   * Documents (ren-three's surfaces) takes the focus from the others here.
+   */
+  taking() {}
+
   /** `press`'s work. @param {number} x @param {number} y @param {number} count @param {boolean} shift @param {PointerInfo} info */
   pressAt(x, y, count, shift, info) {
     this.present();
@@ -1520,21 +1529,25 @@ export class Document {
     const pressed = before < 0 ? null : this.painter.hits.items[before];
     // The region a press there focuses (a View with a tabIndex around the point), as a DOM click focuses its nearest focusable ancestor.
     const region = this.holder(x, y);
+    // Named in `prevent` there, heard by a handler or not; or prevented by one.
+    const named = this.cancels('pointerdown', x, y);
     const e = this.pointer('pointerdown', x, y, info);
+    const prevented = named || (e !== null && e.defaultPrevented);
+    if (!prevented) this.taking();
     // In the text selection was opened on (`outside` ended it elsewhere):
     // the press selects in it, and the Action or press target holding it is
     // neither pressed, focused nor clicked.
     if (this.opted !== null) {
       this.dragging = 0;
       this.pressing(null);
-      if (e === null || !e.defaultPrevented) this.selectAt(x, y, count, shift, this.opted);
+      if (!prevented) this.selectAt(x, y, count, shift, this.opted);
       this.present();
       return true;
     }
     const hits = this.painter.hits;
     const item = pressed !== null && this.attached(pressed) ? pressed : null;
     // A run of text under it with its own press (an anchor in a sentence) hears it first, as a span's click before its Label's.
-    const run = e !== null && e.defaultPrevented ? null : this.runAt(x, y);
+    const run = prevented ? null : this.runAt(x, y);
     let stopped = false;
     if (run !== null && run[0].press !== null) {
       const p = new Press(x, y);
@@ -1544,7 +1557,7 @@ export class Document {
     }
     // Its region now, for the caret (-1 when a handler hid it).
     const i = item === null ? -1 : this.region(item, x, y);
-    if (e !== null && e.defaultPrevented) {
+    if (prevented) {
       // Prevented, as a DOM mousedown: no focus and no selection; the click
       // is not the pointerdown's default, so a press target is still pressed.
       if (item !== null && item.kind !== EDIT) this.activate(item, new Press(x, y));
@@ -1658,8 +1671,9 @@ export class Document {
   /**
    * Whether the platform's default action for a `type` event at a point is
    * cancelled: the topmost item drawn there, or one above it, names it in its
-   * `prevent`, as ren-dom cancels it on the element. The host asks it for the
-   * events it cannot hand the items (the browser's context menu).
+   * `prevent`, as ren-dom cancels it on the element (a press's
+   * `pointerdown`). The host asks it for the events it cannot hand the items
+   * (the browser's context menu).
    * @param {string} type @param {number} x @param {number} y
    */
   cancels(type, x, y) {

@@ -429,10 +429,15 @@ canvases: the event names, fields and semantics are the DOM's.
   and 4 px of the last press is its next click (a double or triple click);
   a count the platform does give wins, and a press made by code keeps its
   own. `prevent` names default actions the canvas cancels, as ren-dom does:
-  over an item that names `contextmenu` (or under one that does), the
-  browser's context menu stays away, for the app's own (`cancels(type, x,
-  y)` answers for a point); elsewhere the `behavior` decides (§Behavior:
-  an app keeps it in an Edit only; `menu(x, y)` answers).
+  keys (`key:ArrowDown`), `pointerdown` and `contextmenu`. A press on an item
+  that names `pointerdown` (or under one that does) leaves the focus, the
+  caret and the selection where they are, as one a handler prevents, and
+  still presses an Action; its handlers hear `defaultPrevented` true, and it
+  needs none (a worker's handler cannot prevent it). Over an item that names
+  `contextmenu` (or under one that does), the browser's context menu stays
+  away, for the app's own (`cancels(type, x, y)` answers for a point);
+  elsewhere the `behavior` decides (§Behavior: an app keeps it in an Edit
+  only; `menu(x, y)` answers).
   A touch follows the style's `touchAction`, as CSS's touch-action: the
   topmost item under the press and each ancestor that sets one allow pans
   and a pinch zoom together (`touchAction(x, y)` answers the bits: 1

@@ -440,6 +440,66 @@ describe('ren canv document', () => {
     doc.close();
   });
 
+  it("keeps the focus and the selection where they are on a press under prevent=\"pointerdown\", heard or not", () => {
+    for (const heard of [false, true]) for (const pointerType of ['mouse', 'touch']) {
+      const doc = new Document(mono, { width: 300, height: 200 });
+      /** @type {string[]} */
+      const seen = [];
+      /** @type {any} */
+      const refs = {};
+      const at = (/** @type {string} */ k) => (/** @type {any} */ n) => (refs[k] = n);
+      const on = heard ? { onPointerDown: (/** @type {any} */ e) => seen.push(`down ${e.defaultPrevented}`) } : {};
+      render(() => (
+        <View style={{ fontSize: 10, lineHeight: 2 }}>
+          <Edit ref={at('field')} value="one two" />
+          <View prevent="pointerdown" {...on}>
+            <Action ref={at('go')} text="go" onPress={() => seen.push('press')} />
+            <Edit ref={at('edit')} value="other" />
+            <Label ref={at('text')} text="some text" selectable />
+            <View ref={at('box')} tabIndex={0} style={{ height: 20 }} />
+          </View>
+          <Action ref={at('free')} text="free" />
+        </View>
+      ), doc);
+      doc.present();
+      const info = { pointerId: 3, pointerType };
+      const press = (/** @type {string} */ k, count = 1) => {
+        const r = refs[k].getBoundingClientRect();
+        const took = doc.press(r.x + 4, r.y + 4, count, false, info);
+        doc.move(r.x + 40, r.y + 4, info);
+        doc.release(r.x + 40, r.y + 4, info);
+        return took;
+      };
+      refs.field.focus();
+      doc.select(1, 3);
+      const kept = () => [doc.focused === refs.field, doc.anchor, doc.caret, doc.copied()];
+      const before = kept();
+      for (const k of ['go', 'edit', 'text', 'box']) {
+        assert.equal(press(k), true, k);
+        assert.equal(press(k, 2), true, k);
+        assert.deepEqual(kept(), before, `${k}: the focus, the caret and the selection stay (${pointerType}, heard ${heard})`);
+      }
+      const down = heard ? ['down true'] : [];
+      assert.deepEqual(seen, [...down, 'press', ...down, 'press', ...down, ...down, ...down, ...down, ...down, ...down], 'an Action is still pressed, and a handler hears it prevented');
+      press('free');
+      assert.equal(doc.focused, refs.free, 'outside it a press focuses');
+      doc.close();
+    }
+  });
+
+  it('leaves the selection of an opened text under prevent="pointerdown" as it is', () => {
+    const doc = new Document(mono, { width: 300, height: 200 });
+    /** @type {any} */
+    let text = null;
+    render(() => <View prevent="pointerdown" style={{ fontSize: 10, lineHeight: 2 }}><Label ref={(/** @type {any} */ n) => (text = n)} text="some text" /></View>, doc);
+    doc.present();
+    doc.selectOnly(text);
+    doc.press(12, 10, 2);
+    doc.release(12, 10);
+    assert.equal(doc.copied(), 'some text');
+    doc.close();
+  });
+
   it('focuses the Edit pressed even when a pointerdown handler lays something over it', () => {
     const doc = new Document(mono, { width: 200, height: 100 });
     /** @type {any} */
