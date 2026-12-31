@@ -5,7 +5,7 @@
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { Window as HappyWindow } from 'happy-dom';
-import { $signal, $read, $write } from 'rrx-core';
+import { $root, $signal, $read, $write } from 'rrx-core';
 import { View, Label, Edit, Action, Scroll, Show, For, Image, $active, $keys, $scrolls, $viewport, $media, $parts } from 'ren-core';
 import { Document, render, attach, decode, loadLayout } from 'ren-canv';
 
@@ -654,6 +654,33 @@ describe('ren canv document', () => {
     doc.key('Home');
     doc.key('x');
     assert.equal(field.draft, 'abx', "a field's own Home too, as on the DOM: the caret stays");
+    doc.close();
+  });
+
+  it('leaves a wheel named in prevent, any or its turn one way, to its handlers', () => {
+    const doc = new Document(mono, { width: 300, height: 200 });
+    /** @type {any} */
+    let pane = null;
+    const root = $root('app');
+    const prevent = $signal(root, /** @type {any} */ (false));
+    let heard = 0;
+    render(() => (
+      <Scroll ref={(/** @type {any} */ n) => (pane = n)} style={{ height: 100 }}>
+        <View prevent={() => $read(prevent)} style={{ height: 1000, shrink: 0 }} onWheel={() => heard++} />
+      </Scroll>
+    ), doc, { root });
+    const by = (/** @type {any} */ name) => {
+      $write(prevent, name);
+      return [40, -40].map(dy => {
+        pane.scrollTop = 100;
+        return [doc.wheel(10, 10, dy), pane.scrollTop];
+      });
+    };
+    assert.deepEqual(by(false), [[true, 140], [true, 60]]);
+    assert.deepEqual(by('wheel'), [[true, 100], [true, 100]]);
+    assert.deepEqual(by('wheel:down'), [[true, 100], [true, 60]]);
+    assert.deepEqual(by('wheel:up'), [[true, 140], [true, 100]]);
+    assert.equal(heard, 8);
     doc.close();
   });
 

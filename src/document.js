@@ -2882,6 +2882,8 @@ export class Document {
     // A handler that prevents it keeps the scroll.
     const e = this.pointer('wheel', x, y, info.deltaY === undefined ? { ...info, deltaY: dy } : info);
     if (e !== null && e.defaultPrevented) return true;
+    // So does one named in `prevent`: any, or its turn up or down.
+    if (this.cancels('wheel', x, y) || (Math.abs(dy) > Math.abs(dx) && this.cancels(dy < 0 ? 'wheel:up' : 'wheel:down', x, y))) return true;
     // The Scrolls around the topmost box under the pointer, innermost first,
     // as the DOM scrolls the element under it and its scroll ancestors: an
     // item over a Scroll without being in it keeps the wheel from it.
