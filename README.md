@@ -339,7 +339,8 @@ without touching anything else:
   Edit's rows align at the right, the spaces a soft wrap leaves hanging
   past its left (`indent` in src/layout.js, which drawing and hitting
   share). The accessibility mirror's element and the native text entry
-  take the item's `dir`. test/bidi-oracle.test.js checks each character's
+  take the item's `dir`, and the Host's `rtl(node)` says the direction an
+  item resolved to. test/bidi-oracle.test.js checks each character's
   place in rows of Hebrew, Latin, digits and brackets, left to right and
   right to left, against Chrome's (`scripts/bidi-oracle.mjs` records
   them); test/direction.test.jsx checks the rest.

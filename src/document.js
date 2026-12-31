@@ -1069,6 +1069,11 @@ export class Document {
     };
   }
 
+  /** Whether what a node holds reads right to left: the way its rows run, by the `dir` around it (the Host's `rtl`: a worker's `Input.rtl`). @param {Item} node */
+  rtl(node) {
+    return node.r.dir === 1;
+  }
+
   /** The viewport's flags: 1 a dark color scheme, 2 reduced motion (the window's media queries). */
   flags() {
     const q = this.queries;

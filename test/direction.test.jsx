@@ -146,6 +146,20 @@ describe('ren canv base direction', () => {
     doc.close();
   });
 
+  it('says the way what a node holds reads (the Host\'s rtl)', () => {
+    /** @type {any} */
+    const refs = {};
+    const at = (/** @type {string} */ k) => (/** @type {any} */ n) => (refs[k] = n);
+    const doc = page(() => (
+      <View ref={at('page')}>
+        <View dir="rtl" ref={at('right')}><Action text="a" ref={at('in')} /><View dir="ltr" ref={at('back')} /></View>
+        <Label dir="auto" text="אב" ref={at('auto')} />
+      </View>
+    ));
+    assert.deepEqual(['page', 'right', 'in', 'back', 'auto'].map(k => doc.rtl(refs[k])), [false, true, true, false, true]);
+    doc.close();
+  });
+
   it("places an Action's own text by justify and align from the right, right to left, and finds the characters pressed there", () => {
     /** The left of `ab` (10 wide) in an Action 100 wide padded 10. @param {any} style @param {'ltr' | 'rtl'} dir */
     const left = (style, dir) => {
