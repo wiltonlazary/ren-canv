@@ -179,6 +179,27 @@ describe('ren canv styled runs', () => {
     assert.deepEqual(heard.slice(3), ['run 3']);
     doc.close();
   });
+  it('presses a run whose pointerdown was prevented too, as the DOM clicks it', () => {
+    const doc = page();
+    /** @type {string[]} */
+    const heard = [];
+    // Each character is 5 wide: 'link' to x 20, 'kept' to 40.
+    render(() => (
+      <View prevent="pointerdown" style={{ fontSize: 10 }}>
+        <Label
+          onPress={() => heard.push('label')}
+          runs={[{ text: 'link', onPress: () => heard.push('run') }, { text: 'kept', onPress: (/** @type {any} */ e) => (heard.push('kept'), e.stopPropagation()) }]}
+        />
+      </View>
+    ), doc);
+    for (const x of [8, 30]) {
+      doc.press(x, 8);
+      doc.release(x, 8);
+    }
+    assert.deepEqual(heard, ['run', 'label', 'kept'], 'the second stops its press before the Label');
+    doc.close();
+  });
+
   it('measures a row ending inside a run as wide as it paints it, to its 64th', () => {
     // Characters 3.01 wide: the row "ab cd" paints 'ab' (6.03125) and ' cd' up to its 64th (9.03125), though 'cd' runs on.
     const odd = { width: (/** @type {string} */ text) => text.length * 3.01, metrics: (/** @type {number} */ size) => ({ ascent: size * 0.8, descent: size * 0.2 }), close() {} };

@@ -1547,7 +1547,7 @@ export class Document {
     const hits = this.painter.hits;
     const item = pressed !== null && this.attached(pressed) ? pressed : null;
     // A run of text under it with its own press (an anchor in a sentence) hears it first, as a span's click before its Label's.
-    const run = prevented ? null : this.runAt(x, y);
+    const run = this.runAt(x, y);
     let stopped = false;
     if (run !== null && run[0].press !== null) {
       const p = new Press(x, y);
@@ -1560,7 +1560,7 @@ export class Document {
     if (prevented) {
       // Prevented, as a DOM mousedown: no focus and no selection; the click
       // is not the pointerdown's default, so a press target is still pressed.
-      if (item !== null && item.kind !== EDIT) this.activate(item, new Press(x, y));
+      if (item !== null && item.kind !== EDIT && !stopped) this.activate(item, new Press(x, y));
       this.present();
       return true;
     }
