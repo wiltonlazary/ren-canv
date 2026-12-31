@@ -692,6 +692,11 @@ export class Marks {
     this.n = n + 1;
   }
 
+  /** Whether an item drew something of its own. @param {Item} item */
+  has(item) {
+    return this.index[FILL].has(item) || this.index[OWN].has(item);
+  }
+
   /** Drops references past the used length. */
   end() {
     if (this.items.length > this.n) this.items.length = this.n;

@@ -842,6 +842,20 @@ describe('ren canv placement and stacking', () => {
     doc.close();
   });
 
+  it('has something at a point where an item that takes the pointer is painted, in its box', () => {
+    const doc = new Probe({ width: 200, height: 100 });
+    render(() => (
+      <View style={{ height: 300 }}>
+        <View style={{ position: 'absolute', left: 0, top: 0, width: 40, height: 40, background: '#ff0000', shadow: { x: 0, y: 0, blur: 10, color: '#000000' } }} />
+        <View style={{ position: 'absolute', left: 60, top: 0, width: 40, height: 40, background: '#ff0000', pointerEvents: 'none' }} />
+        <View style={{ position: 'absolute', left: 120, top: 0, width: 40, height: 40 }} />
+      </View>
+    ), doc);
+    assert.deepEqual([[20, 20], [45, 20], [80, 20], [140, 20], [20, 80], [196, 50]].map(([x, y]) => doc.at(x, y)), [true, false, false, false, false, true],
+      'its fill; not its shadow, a fill the pointer goes through, a box with nothing painted, nor the page; the page\'s scrollbar');
+    doc.close();
+  });
+
   it('gives the wheel to the Scrolls around the topmost box, not a Scroll beneath it', () => {
     const doc = new Probe({ width: 200, height: 200 });
     /** @type {any} */

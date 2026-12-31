@@ -1624,7 +1624,8 @@ export class Document {
 
   /**
    * True when the page has something under a point: a press or focus
-   * target, text, a scrolling region, or anything drawn there. A host that
+   * target, text, a scrolling region, the box of an item that is painted
+   * and takes the pointer (`pointerEvents`), or its scrollbar. A host that
    * lays the page over other content (ren-three's overlay) sends the point
    * on when not.
    * @param {number} x @param {number} y
@@ -1633,9 +1634,9 @@ export class Document {
     this.present();
     const p = this.painter;
     if (p.hits.find(x, y) >= 0 || p.texts.find(x, y) >= 0 || p.regions.find(x, y) >= 0) return true;
-    const marks = p.marks;
-    const b = marks.box;
-    for (let i = 0; i < marks.n; i++) if (x >= b[i * 4] && x < b[i * 4 + 2] && y >= b[i * 4 + 1] && y < b[i * 4 + 3]) return true;
+    if (this.limit > 0 && x >= this.width - this.theme.bar && x < this.width && y >= 0 && y < this.height) return true;
+    const covers = p.covers;
+    for (let i = covers.n - 1; i >= 0; i--) if (p.marks.has(covers.items[i]) && covers.inside(i, x, y)) return true;
     return false;
   }
 
