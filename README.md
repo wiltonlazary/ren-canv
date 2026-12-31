@@ -557,7 +557,9 @@ canvases: the event names, fields and semantics are the DOM's.
   `tabIndex` of -1 keeps an Edit or Action out of that order (focusable from
   code and by a press) and makes a View, Layout or Scroll focusable without
   joining it (a skip link's target): Tab from it goes on from its place in
-  the document. A keyboard focus rings an Action or a region as it does on
+  the document. A host that shows several Documents as one (ren-three's
+  surfaces) gives their order as one (`reach`, each item's `stops`), and
+  the focus events of one tell the other's item as `relatedTarget`. A keyboard focus rings an Action or a region as it does on
   the DOM's `:focus-visible`, and so does a focus from code while the last
   input was a key, not the pointer (a roving focus the arrow keys move); Enter and Space press only an Action.
 - **Focus trap.** Inside a `trap` (a View, Layout or Scroll), Tab and

@@ -251,6 +251,55 @@ describe('ren canv an Action holding content', () => {
     doc.close();
   });
 
+  it('moves Tab and the focus between Documents a host orders as one, each the other\'s relatedTarget', () => {
+    /** @type {string[]} */
+    const log = [];
+    /** @type {Record<string, any>} */
+    const refs = {};
+    const named = (/** @type {any} */ item) => Object.keys(refs).find(tag => refs[tag] === item) ?? null;
+    const on = (/** @type {string} */ tag) => ({
+      ref: (/** @type {any} */ n) => (refs[tag] = n),
+      text: tag,
+      onFocus: (/** @type {any} */ e) => log.push(`${tag} focus ${named(e.relatedTarget)}`),
+      onBlur: (/** @type {any} */ e) => log.push(`${tag} blur ${named(e.relatedTarget)}`),
+      onFocusIn: (/** @type {any} */ e) => log.push(`${tag} in ${named(e.relatedTarget)}`),
+      onFocusOut: (/** @type {any} */ e) => log.push(`${tag} out ${named(e.relatedTarget)}`),
+    });
+    /** One of two pages in a row. */
+    class Page extends Document {
+      /** @param {any} order @param {any} seek */
+      reach(order, seek) {
+        for (const page of pages) for (let c = page.root.first; c !== null; c = c.next) page.stops(c, order, seek);
+      }
+      /** @param {any} item @param {boolean} [ring] @param {any} [other] */
+      focus(item, ring, other = null) {
+        let from = other;
+        if (item !== null && this.focusable(item)) for (const page of pages) if (page !== this && page.current !== null) {
+          from = page.current;
+          page.focus(null, false, item);
+        }
+        super.focus(item, ring, from);
+      }
+    }
+    /** @type {Page[]} */
+    const pages = [new Page(mono, { width: 100, height: 100 }), new Page(mono, { width: 100, height: 100 })];
+    render(() => [<Action {...on('A')} />, <View tabIndex={0} {...on('V')} />, <Action {...on('no')} disabled />], pages[0]);
+    render(() => <View><Action {...on('B')} /></View>, pages[1]);
+    pages[0].key('Tab');
+    assert.deepEqual(log.splice(0), ['A focus null', 'A in null']);
+    pages[0].key('Tab');
+    log.length = 0;
+    pages[0].key('Tab');
+    assert.ok(pages[0].current === null && pages[1].current === refs.B && pages[1].ring);
+    assert.deepEqual(log.splice(0), ['V blur B', 'V out B', 'B focus V', 'B in V']);
+    pages[1].key('Tab');
+    assert.ok(pages[0].current === refs.A && pages[1].current === null, 'round to the first');
+    pages[0].key('Tab', true);
+    assert.ok(pages[1].current === refs.B, 'and back');
+    assert.deepEqual([refs.A, refs.V, refs.no].map(n => pages[0].focusable(n)), [true, true, false]);
+    for (const page of pages) page.close();
+  });
+
   it('gives a focus and a focusin focusVisible as the ring shows: a key or code after one, not a press or code after it; an Edit always', () => {
     const doc = make();
     /** @type {string[]} */

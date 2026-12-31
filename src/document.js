@@ -1345,8 +1345,9 @@ export class Document {
    * handler that moves the focus elsewhere wins, as in Chrome
    * (test/fixtures/focus.json). A composition in the edit losing focus is committed first.
    * @param {Item | null} item @param {boolean} [ring] show the ring on an Action (keyboard focus)
+   * @param {Item | null} [other] the item of another Document the focus goes to (`item` null) or comes from, which the events tell as `relatedTarget` (a host of several, ren-three's surfaces)
    */
-  focus(item, ring = false) {
+  focus(item, ring = false, other = null) {
     if (item !== null && !takes(item)) item = null;
     // A disabled Edit, or an item in an inert region, takes no focus (the focus stays where it is).
     if (item !== null && (item.disabled || inertAt(item))) return;
@@ -1367,9 +1368,9 @@ export class Document {
       this.current = null;
       this.focusPath.length = 0;
       this.states(old, FOCUS, false, false);
-      this.emit(old, 'blur', new Focus('blur', old, item));
+      this.emit(old, 'blur', new Focus('blur', old, item ?? other));
       const moved = this.current !== null;
-      this.bubble(old, 'focusout', { type: 'focusout', relatedTarget: moved ? null : item, target: null, currentTarget: null, stopPropagation: null });
+      this.bubble(old, 'focusout', { type: 'focusout', relatedTarget: moved ? null : (item ?? other), target: null, currentTarget: null, stopPropagation: null });
       if (moved || this.current !== null) return;
       if (item !== null && item.disabled) item = null;
     }
@@ -1390,10 +1391,15 @@ export class Document {
     if (item !== null) {
       // It shows its ring as drawn: an Edit's always, any other's when the keyboard gave it (Chrome's :focus-visible).
       const shown = item.kind === EDIT || ring;
-      this.emit(item, 'focus', new Focus('focus', item, old, shown));
+      this.emit(item, 'focus', new Focus('focus', item, old ?? other, shown));
       // A focus handler that moved the focus on: its own moves were heard, not this focusin (as in Chrome).
-      if (this.current === item) this.bubble(item, 'focusin', { type: 'focusin', relatedTarget: old, focusVisible: shown, target: null, currentTarget: null, stopPropagation: null });
+      if (this.current === item) this.bubble(item, 'focusin', { type: 'focusin', relatedTarget: old ?? other, focusVisible: shown, target: null, currentTarget: null, stopPropagation: null });
     }
+  }
+
+  /** Whether `focus` gives an item the focus: one that takes it (`takes`), not disabled, nor in an inert region. @param {Item} item */
+  focusable(item) {
+    return takes(item) && !item.disabled && !inertAt(item);
   }
 
   /**
@@ -2793,10 +2799,7 @@ export class Document {
     for (let n = this.current; n !== null && trap === null; n = n.parent) if (n.trap && !n.hidden) trap = n;
     const seek = new Seeking(this.current);
     if (trap !== null) inputs(trap, order, seek);
-    else {
-      inputs(this.root, order, seek);
-      inputs(this.overlay, order, seek);
-    }
+    else this.reach(order, seek);
     const n = order.length;
     if (n === 0) return;
     let next;
@@ -2808,7 +2811,21 @@ export class Document {
       const i = at < 0 ? -1 : sorted.indexOf(/** @type {Item} */ (this.current));
       next = sorted[i < 0 ? (back ? n - 1 : 0) : (i + (back ? n - 1 : 1)) % n];
     }
-    this.focus(next, true);
+    // The next one may be another Document's, where a host has several (`reach`).
+    const owner = next.owner ?? this;
+    owner.focus(next, true);
+    if (owner !== this) owner.present();
+  }
+
+  /** Collects the items Tab reaches out of a focus trap, in order: the page's, then the overlay's. @param {Item[]} order @param {Seeking} seek */
+  reach(order, seek) {
+    inputs(this.root, order, seek);
+    inputs(this.overlay, order, seek);
+  }
+
+  /** Collects those of an item, itself among them, and of what is below it (for a host that orders several Documents). @param {Item} item @param {Item[]} order @param {Seeking} seek */
+  stops(item, order, seek) {
+    stop(item, order, seek);
   }
 
   /**
@@ -3056,16 +3073,19 @@ const NO_SEEK = new Seeking(null);
  * @param {Item} item @param {Item[]} out @param {Seeking} seek
  */
 function inputs(item, out, seek) {
-  for (let c = item.first; c !== null; c = c.next) {
-    if (c.hidden || c.inert) continue;
-    if (c === seek.item) seek.mark = out.length;
-    const k = c.kind;
-    if (k === EDIT || k === ACTION) {
-      if (!c.disabled && !(c.tabIndex < 0)) out.push(c);
-    } else {
-      if ((k === VIEW || k === LAYOUT || k === SCROLL) && c.tabIndex >= 0) out.push(c);
-      inputs(c, out, seek);
-    }
+  for (let c = item.first; c !== null; c = c.next) stop(c, out, seek);
+}
+
+/** As `inputs`, an item itself and what is below it. @param {Item} c @param {Item[]} out @param {Seeking} seek */
+function stop(c, out, seek) {
+  if (c.hidden || c.inert) return;
+  if (c === seek.item) seek.mark = out.length;
+  const k = c.kind;
+  if (k === EDIT || k === ACTION) {
+    if (!c.disabled && !(c.tabIndex < 0)) out.push(c);
+  } else {
+    if ((k === VIEW || k === LAYOUT || k === SCROLL) && c.tabIndex >= 0) out.push(c);
+    inputs(c, out, seek);
   }
 }
 
