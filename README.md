@@ -429,7 +429,8 @@ canvases: the event names, fields and semantics are the DOM's.
   and 4 px of the last press is its next click (a double or triple click);
   a count the platform does give wins, and a press made by code keeps its
   own. `prevent` names default actions the canvas cancels, as ren-dom does:
-  keys (`key:ArrowDown`), `pointerdown` and `contextmenu`. A press on an item
+  keys (`key:ArrowDown`, `key:Mod+z`), the wheel (`wheel`, or one turn of
+  it, `wheel:up`), `pointerdown` and `contextmenu`. A press on an item
   that names `pointerdown` (or under one that does) leaves the focus, the
   caret and the selection where they are, as one a handler prevents, and
   still presses an Action; its handlers hear `defaultPrevented` true, and it
@@ -610,8 +611,8 @@ canvases: the event names, fields and semantics are the DOM's.
   `dragLeave()`; when the item under the drag changes, the new one hears
   `onDragEnter`, then the last one `onDragLeave` (one hidden or removed
   since: its nearest ancestor still attached), and the one under it
-  `onDragOver`, each bubbling; a drop ends the drag without a leave. On the
-  main thread only (a worker's handlers hear no drag). `dropTarget(x, y)`
+  `onDragOver`, each bubbling; a drop ends the drag without a leave.
+  `dropTarget(x, y)`
   is the item a drag or drop there reaches (the one under it, or its
   nearest ancestor that listens for one; null: none): a host that lays the
   page over other content (ren-three's overlay) takes files where it is
