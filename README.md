@@ -477,7 +477,10 @@ canvases: the event names, fields and semantics are the DOM's.
   `preventDefault` keeps a field from editing, `stopPropagation`). Then
   the root's handlers hear it (ren-core's `$keys`, `listen(root, 'keys')`),
   as a document's keydown listener hears it last, and with nothing focused
-  they alone do; a focused `stopPropagation` keeps it from them. Chords
+  they alone do; a focused `stopPropagation` keeps it from them. A key the
+  focused item or one above it names in `prevent` (`key:ArrowDown`,
+  `key:Space`) is prevented before them, as on ren-dom: what a view served
+  from a worker has for `preventDefault`. Chords
   (Ctrl, Cmd or Alt with a character) reach the handlers and edit nothing;
   `attach` lets the platform have them (copy) unless one prevents it, and
   Ctrl or Cmd+A selects all after them, as the `behavior` allows

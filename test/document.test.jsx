@@ -495,6 +495,33 @@ describe('ren canv document', () => {
     doc.close();
   });
 
+  it('cancels the keys an item or one above it names in prevent, before its handlers', () => {
+    const doc = new Document(mono, { width: 300, height: 200 });
+    /** @type {string[]} */
+    const seen = [];
+    /** @type {any} */
+    let field = null;
+    /** @type {any} */
+    let box = null;
+    render(() => (
+      <View prevent={['contextmenu', 'key:ArrowDown', 'key:Space']} onKey={(/** @type {any} */ e) => seen.push(`${e.key} ${e.defaultPrevented}`)}>
+        <View ref={(/** @type {any} */ el) => (box = el)} tabIndex={0} style={{ height: 20 }} />
+        <Edit ref={(/** @type {any} */ el) => (field = el)} value="ab" prevent="key:Home" />
+      </View>
+    ), doc);
+    box.focus();
+    assert.deepEqual(['ArrowDown', 'ArrowUp', ' '].map(key => doc.key(key)), [true, false, true], 'the ones named, on an item that does nothing with them');
+    assert.deepEqual(seen, ['ArrowDown true', 'ArrowUp false', '  true'], 'and the handlers hear them all');
+    assert.equal(doc.key('ArrowDown', true, { shiftKey: true }), true, 'shifted too');
+    for (const chord of ['ctrlKey', 'metaKey', 'altKey']) assert.equal(doc.key('ArrowDown', false, { [chord]: true }), false, `${chord}: the platform's`);
+    field.focus();
+    doc.key('End');
+    doc.key('Home');
+    doc.key('x');
+    assert.equal(field.draft, 'abx', "a field's own Home too, as on the DOM: the caret stays");
+    doc.close();
+  });
+
   it("hears the root's keys with $keys after the focused item, and with nothing focused, chords too", () => {
     const window = new Window();
     const canvas = window.document.createElement('canvas');

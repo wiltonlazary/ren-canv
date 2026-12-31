@@ -236,6 +236,20 @@ export class Key {
   }
 }
 
+/**
+ * Whether an item, or one above it, names a default action in its `prevent`
+ * (a name, names split by spaces or a list; true is press and submit).
+ * @param {Item | null} item @param {string} name
+ */
+const prevents = (item, name) => {
+  for (let n = item; n !== null; n = n.parent) {
+    const p = n.other === null ? undefined : n.other.get('prevent');
+    if (p == null || p === false) continue;
+    if (p === true ? name === 'press' || name === 'submit' : (Array.isArray(p) ? p.map(String) : String(p).split(/\s+/)).includes(name)) return true;
+  }
+  return false;
+};
+
 /** A Scroll moved (its `scrollTop`), as the DOM's scroll event; it does not bubble, so `stopPropagation` ends nothing after it. */
 export class Scrolled {
   /** @param {Item} target */
@@ -1628,8 +1642,7 @@ export class Document {
   /**
    * Whether the platform's default action for a `type` event at a point is
    * cancelled: the topmost item drawn there, or one above it, names it in its
-   * `prevent` (a name, names split by spaces or a list; true is press and
-   * submit), as ren-dom cancels it on the element. The host asks it for the
+   * `prevent`, as ren-dom cancels it on the element. The host asks it for the
    * events it cannot hand the items (the browser's context menu).
    * @param {string} type @param {number} x @param {number} y
    */
@@ -1637,12 +1650,7 @@ export class Document {
     this.present();
     const covers = this.painter.covers;
     const c = covers.find(x, y);
-    for (let n = c < 0 ? null : covers.items[c]; n !== null; n = n.parent) {
-      const p = n.other === null ? undefined : n.other.get('prevent');
-      if (p == null || p === false) continue;
-      if (p === true ? type === 'press' || type === 'submit' : (Array.isArray(p) ? p.map(String) : String(p).split(/\s+/)).includes(type)) return true;
-    }
-    return false;
+    return prevents(c < 0 ? null : covers.items[c], type);
   }
 
   /**
@@ -2318,6 +2326,8 @@ export class Document {
     const e = new Key(key, mods ?? { shiftKey: shift });
     e.target = item;
     e.editable = item !== null && item.kind === EDIT;
+    // A key an item's `prevent` names (`key:ArrowDown`), as ren-dom cancels it: before the handlers, not with Ctrl, Cmd or Alt.
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && prevents(item, key === ' ' ? 'key:Space' : 'key:' + key)) e.preventDefault();
     for (let n = /** @type {Item | null} */ (item); n !== null && !e.stopped; n = n.parent) {
       if (n.events === null) continue;
       e.currentTarget = n;
