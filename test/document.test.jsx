@@ -343,6 +343,45 @@ describe('ren canv document', () => {
     doc.close();
   });
 
+  it('captures a pointer only while it is down, as the DOM: a late ask holds nothing', () => {
+    const doc = new Document(mono, { width: 300, height: 200 });
+    /** @type {any} */
+    let pad = null;
+    /** @type {string[]} */
+    const seen = [];
+    let inside = false;
+    render(() => (
+      <View style={{ width: 300, height: 200 }}>
+        <View ref={(/** @type {any} */ n) => (pad = n)} style={{ width: 50, height: 50 }} onPointerDown={(/** @type {any} */ e) => (pad.setPointerCapture(e.pointerId), (inside = pad.hasPointerCapture(e.pointerId)), pad.releasePointerCapture(e.pointerId))} onPointerMove={(/** @type {any} */ e) => seen.push(`${e.x}`)} />
+      </View>
+    ), doc);
+    const held = (/** @type {number} */ id) => (pad.setPointerCapture(id), pad.hasPointerCapture(id));
+    for (const [what, info] of /** @type {[string, any][]} */ ([['a mouse', { pointerId: 1, pointerType: 'mouse' }], ['a touch', { pointerId: 6, pointerType: 'touch' }], ['a right press', { pointerId: 1, pointerType: 'mouse', button: 2 }]])) {
+      const id = info.pointerId;
+      const down = () => (info.button === 2 ? doc.secondary(10, 10, info) : doc.press(10, 10, 1, false, info));
+      assert.equal(held(id), false, `${what}: not down yet`);
+      inside = false;
+      down();
+      assert.equal(inside, true, `${what}: down as its pointerdown is heard`);
+      assert.equal(held(id), true, `${what}: held down`);
+      doc.release(10, 10, info);
+      assert.equal(held(id), false, `${what}: released`);
+      down();
+      doc.cancel(10, 10, info);
+      assert.equal(held(id), false, `${what}: taken back`);
+      // A release the Document never heard: a mouse moving with no button held is not down.
+      down();
+      doc.move(12, 12, { ...info, buttons: 0 });
+      assert.equal(held(id), info.pointerType === 'touch', `${what}: moving with no button`);
+      doc.release(12, 12, info);
+    }
+    held(1);
+    seen.length = 0;
+    doc.move(200, 100, { pointerId: 1, pointerType: 'mouse', buttons: 0 });
+    assert.deepEqual(seen, [], 'the hovering mouse is not kept on it');
+    doc.close();
+  });
+
   it('finds the primary pointer again after a release it never heard: a mouse, a pointer pressed again, one its host says is', () => {
     const doc = new Document(mono, { width: 300, height: 200 });
     /** @type {string[]} */

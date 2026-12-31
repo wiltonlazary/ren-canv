@@ -1021,11 +1021,14 @@ export class Item {
 
   /**
    * Keeps a pointer's moves and its release on this item until the release, as an element's: the pointer `id`
-   * (an event's `pointerId`), the last event's when not given. Each pointer has its own.
+   * (an event's `pointerId`), the last event's when not given. Each pointer has its own. One that is not down (a
+   * mouse with no button held, a touch lifted) is not captured.
    * @param {number} [id]
    */
   setPointerCapture(id) {
-    if (this.owner !== null) this.owner.captures.set(id ?? this.owner.pointed, this);
+    const owner = this.owner;
+    const pointer = id ?? owner?.pointed;
+    if (owner !== null && owner.held.has(pointer)) owner.captures.set(pointer, this);
   }
 
   /** @param {number} [id] */

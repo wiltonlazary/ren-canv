@@ -410,7 +410,9 @@ canvases: the event names, fields and semantics are the DOM's.
   go to each item entered or left and do not bubble. Nothing holds the
   pointer until a handler captures it: `e.currentTarget.setPointerCapture(
   e.pointerId)` keeps that pointer's moves and release on that item until
-  its release (as on the DOM; a worker cannot capture). Each pointer has
+  its release (as on the DOM; a pointer that is not down, a mouse with no
+  button held or a touch lifted, is not captured, so a worker's ask that
+  comes after the release holds nothing). Each pointer has
   its own capture, by its id: another finger's press, moves, release or
   cancel leave it, and `releasePointerCapture(id)` and
   `hasPointerCapture(id)` answer for that pointer. Focus, the pressed look,

@@ -394,6 +394,8 @@ export class Document {
     this.captures = new Map();
     /** The touches and pens pressed and neither released nor taken back yet, by id (a mouse is not counted). @type {Set<number>} */
     this.downs = new Set();
+    /** Every pointer down, a mouse with a button held too: those an item may capture. @type {Set<number>} */
+    this.held = new Set();
     /** The primary pointer's id while pointers are down: the one pressed while no other was. */
     this.primary = 1;
     /** The pointer the last pointer event was of: the one a capture without an id is of. */
@@ -1447,6 +1449,7 @@ export class Document {
     this.present();
     this.outside(x, y);
     this.captures.delete(info.pointerId ?? 1);
+    this.held.add(info.pointerId ?? 1);
     const e = this.pointer('pointerdown', x, y, info);
     this.present();
     return e !== null && e.handled > 0;
@@ -1493,12 +1496,13 @@ export class Document {
     // what another pointer captured stays its own.
     const id = info.pointerId ?? 1;
     this.captures.delete(id);
+    this.held.add(id);
     // A mouse is one pointer, always primary, as the DOM's; the others are counted while down.
     if ((info.pointerType ?? 'mouse') !== 'mouse') {
       // One its host says is primary, or one pressed again with no release heard: the releases of those down
       // before it were lost, so they are down no more and hold nothing.
       if (info.isPrimary === true || this.downs.has(id)) {
-        for (const lost of this.downs) if (lost !== id) this.captures.delete(lost);
+        for (const lost of this.downs) if (lost !== id) this.up(lost);
         this.downs.clear();
       }
       if (this.downs.size === 0) this.primary = id;
@@ -2050,6 +2054,8 @@ export class Document {
    */
   move(x, y, info = PLAIN_POINTER) {
     this.present();
+    // A mouse moving with no button held was let go where this did not hear it.
+    if (info.buttons === 0 && (info.pointerType ?? 'mouse') === 'mouse') this.held.delete(info.pointerId ?? 1);
     this.pointer('pointermove', x, y, info, this.captures.get(info.pointerId ?? 1) ?? null);
     if (this.dragging === 1) {
       // Dragging in an Edit selects from where the press put the caret.
@@ -2130,7 +2136,7 @@ export class Document {
     this.present();
     const id = info.pointerId ?? 1;
     this.pointer('pointercancel', x, y, info, this.captures.get(id) ?? null);
-    this.captures.delete(id);
+    this.up(id);
     this.downs.delete(id);
     this.dragging = 0;
     this.pressing(null);
@@ -2156,11 +2162,17 @@ export class Document {
     return bits;
   }
 
+  /** A pointer is down no more: no item holds it, or may. @param {number} id */
+  up(id) {
+    this.captures.delete(id);
+    this.held.delete(id);
+  }
+
   /** The pointer button came up: nothing is pressed any more. @param {number} [x] @param {number} [y] @param {PointerInfo} [info] */
   release(x, y, info = PLAIN_POINTER) {
     const id = info.pointerId ?? 1;
     if (x !== undefined && y !== undefined) this.pointer('pointerup', x, y, info, this.captures.get(id) ?? null);
-    this.captures.delete(id);
+    this.up(id);
     this.downs.delete(id);
     this.dragging = 0;
     this.pressing(null);
