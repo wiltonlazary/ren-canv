@@ -638,7 +638,7 @@ describe('ren canv document', () => {
     /** @type {any} */
     let box = null;
     render(() => (
-      <View prevent={['contextmenu', 'key:ArrowDown', 'key:Space']} onKey={(/** @type {any} */ e) => seen.push(`${e.key} ${e.defaultPrevented}`)}>
+      <View prevent={['contextmenu', 'key:ArrowDown', 'key:Space', 'key:Mod+z']} onKey={(/** @type {any} */ e) => seen.push(`${e.key} ${e.defaultPrevented}`)}>
         <View ref={(/** @type {any} */ el) => (box = el)} tabIndex={0} style={{ height: 20 }} />
         <Edit ref={(/** @type {any} */ el) => (field = el)} value="ab" prevent="key:Home" />
       </View>
@@ -648,11 +648,27 @@ describe('ren canv document', () => {
     assert.deepEqual(seen, ['ArrowDown true', 'ArrowUp false', '  true'], 'and the handlers hear them all');
     assert.equal(doc.key('ArrowDown', true, { shiftKey: true }), true, 'shifted too');
     for (const chord of ['ctrlKey', 'metaKey', 'altKey']) assert.equal(doc.key('ArrowDown', false, { [chord]: true }), false, `${chord}: the platform's`);
+    assert.deepEqual([doc.key('z', false, { ctrlKey: true }), doc.key('Z', true, { metaKey: true }), doc.key('z'), doc.key('z', false, { ctrlKey: true, altKey: true })], [true, true, false, false], 'a chord named, with Ctrl or Cmd');
     field.focus();
     doc.key('End');
     doc.key('Home');
     doc.key('x');
     assert.equal(field.draft, 'abx', "a field's own Home too, as on the DOM: the caret stays");
+    doc.close();
+  });
+
+  it('moves the focus on from a node as Tab does (onward), in the trap it is in', () => {
+    const doc = new Document(mono, { width: 300, height: 200 });
+    /** @type {Record<string, any>} */
+    const refs = {};
+    const stop = (/** @type {string} */ k) => <Action ref={(/** @type {any} */ n) => (refs[k] = n)} />;
+    render(() => <View>{stop('a')}{stop('b')}<View trap>{stop('c')}{stop('d')}</View></View>, doc);
+    const from = (/** @type {string} */ k, back = false) => {
+      refs[k].focus();
+      doc.onward(refs[k], back);
+      return Object.keys(refs).find(n => refs[n] === doc.activeElement);
+    };
+    assert.deepEqual([from('a'), from('b', true), from('c'), from('d'), from('c', true)], ['b', 'a', 'd', 'c', 'd']);
     doc.close();
   });
 

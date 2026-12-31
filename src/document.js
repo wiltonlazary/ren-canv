@@ -1078,6 +1078,12 @@ export class Document {
     return node.r.dir === 1;
   }
 
+  /** Moves the focus on as Tab does (the Host's `onward`: from the node just focused). @param {Item} _node @param {boolean} back */
+  onward(_node, back) {
+    this.tab(back);
+    this.present();
+  }
+
   /** The viewport's flags: 1 a dark color scheme, 2 reduced motion (the window's media queries). */
   flags() {
     const q = this.queries;
@@ -2366,8 +2372,8 @@ export class Document {
     const e = new Key(key, mods ?? { shiftKey: shift });
     e.target = item;
     e.editable = item !== null && item.kind === EDIT;
-    // A key an item's `prevent` names (`key:ArrowDown`), as ren-dom cancels it: before the handlers, not with Ctrl, Cmd or Alt.
-    if (!e.ctrlKey && !e.metaKey && !e.altKey && prevents(item, key === ' ' ? 'key:Space' : 'key:' + key)) e.preventDefault();
+    // A key an item's `prevent` names (`key:ArrowDown`), as ren-dom cancels it: before the handlers, with Ctrl or Cmd as `Mod+` names it, not with Alt.
+    if (!e.altKey && prevents(item, e.ctrlKey || e.metaKey ? 'key:Mod+' + key.toLowerCase() : key === ' ' ? 'key:Space' : 'key:' + key)) e.preventDefault();
     for (let n = /** @type {Item | null} */ (item); n !== null && !e.stopped; n = n.parent) {
       if (n.events === null) continue;
       e.currentTarget = n;
