@@ -464,7 +464,9 @@ canvases: the event names, fields and semantics are the DOM's.
   `onPress`, as a click does, from a pointer, Enter or Space on a focused
   Action, and the mirror. A press focuses the Edit or Action it presses,
   else the nearest View, Layout or Scroll with a `tabIndex` around the
-  point, as a DOM click focuses its nearest focusable ancestor.
+  point, as a DOM click focuses its nearest focusable ancestor. The canvas
+  element takes the DOM focus with no box or page scrolled to it
+  (`preventScroll`), however much of it is out of sight.
 - **Inert.** `inert` on any primitive makes a region that takes no part
   in input, as the DOM's `inert` attribute: nothing in it takes the focus
   (Tab, `focus()` and `focusFirst` pass it by; made inert while it holds

@@ -3102,7 +3102,7 @@ export function render(view, target, options) {
  * @property {(name: string, listener: (event: any) => void, options?: any) => void} addEventListener
  * @property {(name: string, listener: (event: any) => void) => void} removeEventListener
  * @property {number=} tabIndex
- * @property {(() => void)=} focus
+ * @property {((options?: { preventScroll?: boolean }) => void)=} focus
  * @property {boolean=} isConnected
  * @property {(() => { left: number, top: number })=} getBoundingClientRect
  */
@@ -3176,7 +3176,8 @@ export function attach(renderer, canvas, options = {}) {
       took = renderer.secondary(e.offsetX, e.offsetY, /** @type {any} */ (e));
       return;
     }
-    if (canvas.focus) canvas.focus();
+    // No box or page scrolls to a canvas partly out of sight, as none does to an element clicked.
+    if (canvas.focus) canvas.focus({ preventScroll: true });
     // A drag keeps the pointer past the canvas's edge, as a native drag does.
     try {
       /** @type {any} */ (canvas).setPointerCapture?.(/** @type {any} */ (e).pointerId);

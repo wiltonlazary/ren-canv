@@ -67,6 +67,36 @@ describe('ren canv Edit and Label', () => {
     doc.close();
   });
 
+  it('gives the canvas the focus with no box or page scrolled to it, as a click does', () => {
+    const { doc, refs } = page(r => <View><Edit ref={e => (r.edit = e)} value="ab" style={{ height: 20 }} /><View ref={e => (r.box = e)} tabIndex={0} style={{ height: 20 }} /></View>);
+    const window = new Window();
+    const canvas = window.document.createElement('canvas');
+    canvas.tabIndex = 0;
+    window.document.body.appendChild(canvas);
+    /** @type {any[]} */
+    const calls = [];
+    const own = canvas.focus.bind(canvas);
+    canvas.focus = (/** @type {any} */ options) => (calls.push(options), own(options));
+    const stop = attach(doc, canvas);
+    const press = (/** @type {number} */ y) => {
+      for (const type of ['pointerdown', 'pointerup']) canvas.dispatchEvent(Object.assign(new window.Event(type, { bubbles: true, cancelable: true }), { offsetX: 5, offsetY: y, button: 0, pointerId: 1 }));
+    };
+    press(50);
+    assert.ok(doc.current === refs.box, 'the box under the field');
+    assert.deepEqual(calls.splice(0), [{ preventScroll: true }], 'a press');
+    press(5);
+    assert.ok(doc.current === refs.edit, 'the field');
+    calls.length = 0;
+    refs.box.focus();
+    doc.present();
+    assert.deepEqual(calls.splice(0), [{ preventScroll: true }], 'the field left: its native entry gives the focus back');
+    refs.edit.focus();
+    doc.present();
+    stop();
+    assert.deepEqual(calls, [{ preventScroll: true }], 'detached with the field focused');
+    doc.close();
+  });
+
   it('moves Home and End to the bounds of the caret\'s line in a multi-line Edit, as a textarea', () => {
     const doc = new Document(mono, { width: 300, height: 300 });
     /** @type {any} */

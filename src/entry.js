@@ -183,7 +183,7 @@ export class Entry {
       this.item = null;
       // No text (a typed password, a draft) stays in the hidden control.
       if (this.area.value !== '') this.area.value = '';
-      if (active === this.area) this.canvas.focus();
+      if (active === this.area) this.canvas.focus({ preventScroll: true });
       return;
     }
     // A secret one-line Edit is entered in a password input.
@@ -258,7 +258,7 @@ export class Entry {
 
   close() {
     this.document.removeEventListener('selectionchange', this.selection);
-    if (this.document.activeElement === this.area) this.canvas.focus();
+    if (this.document.activeElement === this.area) this.canvas.focus({ preventScroll: true });
     this.unwire(this.text);
     if (this.password !== null) this.unwire(this.password);
     this.item = null;
