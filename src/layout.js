@@ -160,6 +160,14 @@ const c = (v, d) => (v === null ? d : v);
 const LONGEST = 33554428;
 /** A box value from the engine, held within LONGEST; NaN as 0. @param {number} v */
 const held = v => (v === v ? (v > LONGEST ? LONGEST : v < -LONGEST ? -LONGEST : v) : 0);
+/**
+ * How far to the left and above its place a fixed item is laid out (its
+ * margins move it there, and the box read back is moved to its place): a
+ * box the flow would hold counts in what the Scrolls around it scroll, and
+ * a fixed one does not, as CSS has it. Further than a viewport is long, and
+ * near enough for a 32-bit float to keep the place to a thousandth of a px.
+ */
+const APART = 16384;
 /** The largest scale a transform keeps: a box at LONGEST scaled by it stays finite. @param {number} v */
 const scaled = v => (v > LONGEST ? LONGEST : v < -LONGEST ? -LONGEST : v);
 /** An angle in degrees within a turn (as it draws): a huge one's radians stay finite. @param {number} v */
@@ -734,7 +742,8 @@ function keyOf(item, across, top, fw, fh) {
  * that is open. The overlay without a height is as high as the viewport,
  * as a portal layer covering it is on the DOM.
  * A fixed item between two insets on an axis without a size is as long as
- * the viewport between them (`fw`, `fh`: `span`), as CSS sizes it.
+ * the viewport between them (`fw`, `fh`: `span`), as CSS sizes it, and
+ * is laid out `APART` from its place.
  * @param {Item} item @param {Theme} theme @param {boolean} across the parent lays its children in a row @param {number} top 1 a page, 2 the overlay, 0 neither @param {number} fw @param {number} fh
  * @returns {import('./engine.js').Box}
  */
@@ -748,6 +757,7 @@ function boxOf(item, theme, across, top, fw, fh) {
   // the leaf's width: Taffy sizes a row that does not wrap, sized to fit its
   // content, at its max-content width.
   const wrapping = !held && (k === LABEL || k === TEXT) && r.wrap;
+  const apart = r.fixed ? APART : 0;
   return box({
     display: absent(item) ? 'none' : r.grid ? 'grid' : 'flex',
     position: r.abs || r.fixed ? 'absolute' : 'relative',
@@ -759,7 +769,7 @@ function boxOf(item, theme, across, top, fw, fh) {
     rowGap: r.rowGap,
     padding: [r.pt, r.pr, r.pb, r.pl],
     border: [r.bT, r.bR, r.bB, r.bL],
-    margin: [r.mt, r.mr, r.mb, r.ml],
+    margin: [r.mt - apart, r.mr + apart, r.mb + apart, r.ml - apart],
     // A box fitted to the room it was found to have (`fits`) is as wide as that.
     width: fw === fw ? fw : item.fitW !== Infinity ? item.fitW : root && r.width !== r.width ? '100%' : dim(r.width),
     height: fh === fh ? fh : top === 2 && r.height !== r.height ? '100%' : dim(r.height),
@@ -1409,8 +1419,9 @@ export class Boxes {
       const item = items[records[o]];
       if (item === undefined) continue;
       if (this.moved !== null) this.moved.add(item);
-      item.x = held(records[o + 1]);
-      item.y = held(records[o + 2]);
+      const apart = item.r.fixed ? APART : 0;
+      item.x = held(records[o + 1] + apart);
+      item.y = held(records[o + 2] + apart);
       item.w = held(records[o + 3]);
       item.h = held(records[o + 4]);
       item.content = held(records[o + 5]);
@@ -1779,8 +1790,9 @@ export class Boxes {
     const read = this.engine.read;
     if (read !== undefined) {
       const box = read.call(this.engine, item.node);
-      item.x = held(box[0]);
-      item.y = held(box[1]);
+      const apart = item.r.fixed ? APART : 0;
+      item.x = held(box[0] + apart);
+      item.y = held(box[1] + apart);
       item.w = held(box[2]);
       item.h = held(box[3]);
       item.content = held(box[4]);

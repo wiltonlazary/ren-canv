@@ -153,7 +153,8 @@ without touching anything else:
   too) are laid out in its parent, but set between two insets on an axis
   without a size (`left` and `right`, `top` and `bottom`) it is as long as
   the viewport between them less its margins, as CSS's (the page's viewport
-  stops at its scrollbar), and follows a resize.
+  stops at its scrollbar), and follows a resize. It counts in no Scroll's
+  extents (`scrollWidth`, `scrollHeight`), as on the DOM.
 - `display: 'contents'` (a View, Layout or Scroll's) makes no box, as
   CSS's: the item's layout node lists nothing and its parent's node lists
   its children in its place (`Boxes` lists them again when they change,

@@ -718,6 +718,54 @@ describe('ren canv placement and stacking', () => {
     doc.close();
   });
 
+  it('leaves a fixed item, and what it holds, out of what a Scroll around it scrolls', () => {
+    for (const dir of /** @type {const} */ (['ltr', 'rtl'])) {
+      for (const [what, layout] of /** @type {[string, any][]} */ ([['column', {}], ['row, centered', { direction: 'row', align: 'center', justify: 'center' }], ['grid', { columns: 2 }]])) {
+        const root = $root('fixed');
+        const open = $signal(root, false);
+        /** @type {any} */
+        const refs = {};
+        const doc = new Probe({ width: 200, height: 200 });
+        render(() => (
+          <View dir={dir}>
+            <Scroll ref={(/** @type {any} */ n) => (refs.scroll = n)} axis="both" style={{ width: 100, height: 80 }}>
+              <View ref={(/** @type {any} */ n) => (refs.box = n)} style={{ width: 120, height: 90, shrink: 0, ...layout }}>
+                <View style={{ width: 30, height: 20 }} />
+                <Show when={open}>
+                  <View ref={(/** @type {any} */ n) => (refs.fixed = n)} style={{ position: 'fixed', inset: 0 }}>
+                    <View style={{ position: 'absolute', top: 500, left: 500, width: 10, height: 10 }} />
+                  </View>
+                  <View ref={(/** @type {any} */ n) => (refs.placed = n)} style={{ position: 'fixed', width: 300, height: 400, margin: [3, 4, 5, 6] }} />
+                  <View ref={(/** @type {any} */ n) => (refs.still = n)} style={{ position: 'absolute', width: 30, height: 40, margin: [3, 4, 5, 6] }} />
+                </Show>
+              </View>
+            </Scroll>
+          </View>
+        ), doc, { root });
+        doc.present();
+        const extent = () => [refs.scroll.scrollWidth, refs.scroll.scrollHeight];
+        const closed = extent();
+        assert.deepEqual(closed, [120, 90], `${dir} ${what}`);
+        $write(open, true);
+        doc.present();
+        assert.deepEqual(extent(), closed, `${dir} ${what}: nothing more to scroll`);
+        assert.deepEqual(rect(refs.fixed), [0, 0, 200, 200], `${dir} ${what}: placed by its insets`);
+        // Without an inset it is where the flow would put it, as an absolute one of its size is.
+        const [x, y, w, h] = rect(refs.placed);
+        const [ax, ay] = rect(refs.still);
+        assert.deepEqual([w, h], [300, 400], `${dir} ${what}`);
+        if (layout.align !== 'center') assert.deepEqual([dir === 'rtl' ? x + w : x, y], [dir === 'rtl' ? ax + 30 : ax, ay], `${dir} ${what}: where the flow puts it`);
+        else {
+          const [bx, by] = rect(refs.box);
+          assert.deepEqual([x - bx, y - by], [(120 - 300 - 10) / 2 + 6, (90 - 400 - 8) / 2 + 3], `${dir} ${what}: its margin box centered`);
+        }
+        doc.wheel(50, 50, 1000);
+        assert.equal(refs.scroll.scrollTop, 90 - refs.scroll.clientHeight, `${dir} ${what}: the wheel stops at its content`);
+        doc.close();
+      }
+    }
+  });
+
   it('sizes a fixed item between two insets by the viewport, and gives its placed box as its rect', () => {
     const doc = new Probe({ width: 480, height: 360 });
     /** @type {any} */
