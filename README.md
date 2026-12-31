@@ -147,9 +147,9 @@ without touching anything else:
   where it is held, as the DOM's. test/rtl-oracle.test.jsx checks every
   box, scrolled across left to right and right to left and down, against
   Chrome's (`scripts/rtl-oracle.mjs` records them). A fixed item (`position: 'fixed'`) is laid out out of
-  the flow and painted after its layer, in z order, placed by its insets
-  against the viewport, over the page's scroll and its ancestors' clips
-  (its `getBoundingClientRect()` is that place); its sizes (percentages
+  the flow and painted in its stacking context's order, placed by its insets
+  against the viewport, out of the page's scroll and its ancestors' clips
+  and transforms, in their opacities (its `getBoundingClientRect()` is that place); its sizes (percentages
   too) are laid out in its parent, but set between two insets on an axis
   without a size (`left` and `right`, `top` and `bottom`) it is as long as
   the viewport between them less its margins, as CSS's (the page's viewport
@@ -172,11 +172,11 @@ without touching anything else:
   innermost first (then the page), as the DOM's: an item lying over a
   Scroll without being in it keeps the wheel from it.
 - Painting follows CSS's stacking contexts. Items paint in tree order;
-  an item with a `zIndex` (or an `opacity` below 1, at 0), the page and the
-  overlay are contexts. The contexts met inside one with a negative z paint
+  an item with a `zIndex` (or, at 0, an `opacity` below 1 or a fixed one),
+  the page and the overlay are contexts. The contexts met inside one with a negative z paint
   over its own box and under its children, those with a positive z over
   everything else in it, in z order and equal ones in tree order, in the
-  clip they were met in; a z of 0 paints in place. Hit regions follow the
+  clip they were met in (the viewport, a fixed one); a z of 0 paints in place. Hit regions follow the
   painting order, so the topmost takes the pointer. Pieces drawn out of the
   flow's order are damaged when their order alone changes.
 - A box that clips (`overflow: 'hidden'`, a Scroll) clips its content to

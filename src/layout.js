@@ -1302,7 +1302,7 @@ export class Boxes {
         const z = cr.z;
         if (cr.fixed || ch.pins) pins = true;
         if (ch.placed || ch.pins || cr.abs || cr.fixed || cr.tf || z === z || cr.top === cr.top || cr.right === cr.right || cr.bottom === cr.bottom || cr.left === cr.left) placed = true;
-        if (z < 0 || (ch.sunk && z !== z && !(cr.opacity < 1) && !cr.tf)) sunk = true;
+        if (z < 0 || (ch.sunk && z !== z && !(cr.opacity < 1) && !cr.tf && !cr.fixed)) sunk = true;
       }
       item.placed = placed;
       item.sunk = sunk;

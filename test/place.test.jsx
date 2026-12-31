@@ -641,6 +641,83 @@ describe('ren canv placement and stacking', () => {
     doc.close();
   });
 
+  it('orders fixed items by z with the items around them, as CSS does, and gives the press to the topmost', () => {
+    const doc = new Probe({ width: 200, height: 200 });
+    /** @type {string[]} */
+    const pressed = [];
+    const press = (/** @type {string} */ name) => () => pressed.push(name);
+    const at = { top: 0, left: 0, width: 50, height: 50 };
+    render(() => (
+      <View>
+        <View style={{ position: 'fixed', ...at, background: '#000001' }} onPointerDown={press('auto')} />
+        <View style={{ position: 'fixed', ...at, zIndex: 2, background: '#000002' }} onPointerDown={press('two')} />
+        <View style={{ position: 'absolute', ...at, width: 40, zIndex: 3, background: '#000003' }} onPointerDown={press('three')} />
+        <View style={{ position: 'fixed', ...at, width: 100, zIndex: -1, background: '#000004' }} onPointerDown={press('under')} />
+        <View style={{ position: 'absolute', ...at, zIndex: 1 }}>
+          <View style={{ position: 'fixed', ...at, top: 100, zIndex: 9, background: '#000005' }} />
+        </View>
+        <View style={{ position: 'fixed', ...at, top: 100, zIndex: 1, background: '#000006' }} />
+        <View style={{ position: 'absolute', ...at, background: '#000007' }} />
+        <Portal>
+          <View style={{ position: 'fixed', ...at, top: 150, zIndex: 200, background: '#000008' }} onPointerDown={press('dialog')} />
+          <View style={{ position: 'absolute', ...at, top: 150, zIndex: 300, background: '#000009' }} onPointerDown={press('options')} />
+        </Portal>
+      </View>
+    ), doc);
+    doc.present();
+    assert.deepEqual(fills(doc).map(c => String(c).slice(-1)), ['4', '1', '7', '5', '6', '2', '3', '8', '9'],
+      'a negative z under the page\'s items, none in tree order, the others in z order, one inside a lower context with it');
+    for (const [x, y] of [[10, 10], [45, 10], [80, 10], [10, 160]]) doc.press(x, y);
+    assert.deepEqual(pressed, ['three', 'two', 'under', 'options']);
+    doc.close();
+  });
+
+  it('draws a fixed item out of the clips, scrolls and transforms around it, in the opacity around it', () => {
+    const doc = new Probe({ width: 200, height: 200 });
+    const root = $root('fixed');
+    const fade = $signal(root, 0.5);
+    /** @type {any} */
+    let item = null;
+    let heard = 0;
+    render(() => (
+      <View>
+        <Scroll style={{ width: 60, height: 40, radius: 5 }}>
+          <View style={() => ({ opacity: $read(fade), translate: [5, 5], zIndex: 1, height: 100, background: '#111111' })}>
+            <View ref={(/** @type {any} */ n) => (item = n)} style={{ position: 'fixed', top: 120, left: 120, width: 30, height: 30, background: '#ff0000' }} onPointerDown={() => heard++} />
+            <View style={{ position: 'absolute', top: 0, left: 0, width: 200, height: 20, background: '#00ff00' }} />
+          </View>
+        </Scroll>
+      </View>
+    ), doc, { root });
+    doc.present();
+    /** The states a fill is drawn in: the names of what is entered and not left before it. @param {string} color */
+    const inside = color => {
+      /** @type {any[]} */
+      const open = [];
+      for (const c of doc.commands()) {
+        if (c[0] === 'rect' && c[5] === color) return open.flatMap(s => s.slice(1).map((/** @type {any[]} */ x) => x.join(' ')).concat(s[0].length > 1 ? [s[0].join(' ')] : []));
+        if (c[0] === 'save') open.push([['save']]);
+        else if (c[0] === 'layer') open.push([c]);
+        else if (c[0] === 'restore') open.pop();
+        else if (c[0] === 'clip' || c[0] === 'rclip' || c[0] === 'transform') open[open.length - 1].push(c);
+      }
+      throw new Error(`no ${color}`);
+    };
+    assert.deepEqual(inside('#ffff0000'), ['clip 0 0 200 200', 'layer 0.5', 'clip 0 0 200 200']);
+    const others = ['clip 0 0 200 200', 'clip 0 0 52 40', 'transform 1 0 0 1 5 5', 'layer 0.5'];
+    assert.deepEqual(inside('#ff111111'), others);
+    assert.deepEqual(inside('#ff00ff00'), others, 'what comes after it is drawn as what comes before');
+    assert.deepEqual(rect(item), [120, 120, 30, 30]);
+    doc.press(130, 130);
+    doc.press(126, 126);
+    assert.equal(heard, 2, 'it is pressed where it is drawn');
+    doc.damaged = null;
+    $write(fade, 0.8);
+    doc.present();
+    assert.ok(/** @type {any} */ (doc.damaged)?.some((/** @type {number[]} */ d) => d[0] <= 120 && d[1] <= 120 && d[2] >= 150 && d[3] >= 150), 'the opacity around it changed: it is drawn again');
+    doc.close();
+  });
+
   it('sizes a fixed item between two insets by the viewport, and gives its placed box as its rect', () => {
     const doc = new Probe({ width: 480, height: 360 });
     /** @type {any} */

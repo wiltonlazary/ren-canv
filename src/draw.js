@@ -134,11 +134,14 @@ export class Frame {
     this.texts = [];
     /** The used length of `texts`. */
     this.t = 0;
+    /** Where each state entered and not left yet (a clip, a transform, a layer) starts in `ops`. @type {number[]} */
+    this.open = [];
   }
 
   reset() {
     this.n = 0;
     this.t = 0;
+    this.open.length = 0;
   }
 
   /** Ends a frame: drops strings left from a longer one. */
@@ -189,6 +192,7 @@ export class Frame {
   /** Composites what follows, until the matching `leave`, at `alpha`. @param {number} alpha */
   layer(alpha) {
     const o = this.room(2);
+    this.open.push(this.n);
     o[this.n] = LAYER;
     o[this.n + 1] = alpha;
     this.n += 2;
@@ -225,6 +229,7 @@ export class Frame {
   enter(x, y, right, bottom) {
     const o = this.room(6);
     const n = this.n;
+    this.open.push(n);
     o[n] = SAVE;
     o[n + 1] = CLIP;
     o[n + 2] = x;
@@ -242,6 +247,7 @@ export class Frame {
   rclip(x, y, right, bottom, tl, tr, br, bl) {
     const o = this.room(10);
     const n = this.n;
+    this.open.push(n);
     o[n] = SAVE;
     o[n + 1] = RCLIP;
     o[n + 2] = x;
@@ -370,6 +376,7 @@ export class Frame {
   transform(m) {
     const o = this.room(8);
     const n = this.n;
+    this.open.push(n);
     o[n] = SAVE;
     o[n + 1] = TRANSFORM;
     for (let k = 0; k < 6; k++) o[n + 2 + k] = m[k];
@@ -379,6 +386,16 @@ export class Frame {
   leave() {
     const o = this.room(1);
     o[this.n++] = RESTORE;
+    this.open.pop();
+  }
+
+  /** Enters the state that starts at `at` in `ops` again. @param {number} at */
+  again(at) {
+    const count = this.ops[at] === LAYER ? 2 : 2 + operands[this.ops[at + 1]];
+    const o = this.room(count);
+    this.open.push(this.n);
+    o.copyWithin(this.n, at, at + count);
+    this.n += count;
   }
 
   /** @param {number} color @param {number} stroke @param {boolean} closed @param {ArrayLike<number>} points @param {number} dx @param {number} dy */
@@ -694,7 +711,8 @@ function reordered(a, i, b, j) {
 
 /**
  * A stacking context's child context, drawn in z order out of the tree's:
- * the item, where it is, and the clip it was met in.
+ * the item, where it is (where the flow put it, for a fixed one), and the
+ * clip it was met in.
  */
 class Stacked {
   /** @param {Item} item @param {number} x0 @param {number} top0 @param {number} depth @param {number} left @param {number} top @param {number} right @param {number} bottom */
@@ -796,8 +814,8 @@ function radii(r, w, h, by) {
 /** Orders stacked contexts by z; a stable sort keeps equal ones in tree order. @param {Stacked} a @param {Stacked} b */
 const byZ = (a, b) => /** @type {number} */ (a.item.r.z) - /** @type {number} */ (b.item.r.z);
 
-/** True when an item is drawn out of the flow's order: absolute, moved by its insets, or a stacking context with a z. @param {Resolved} r */
-const loosened = r => r.abs || r.tf || r.z === r.z || r.top === r.top || r.right === r.right || r.bottom === r.bottom || r.left === r.left;
+/** True when an item is drawn out of the flow's order: absolute, fixed, moved by its insets, or a stacking context with a z. @param {Resolved} r */
+const loosened = r => r.abs || r.fixed || r.tf || r.z === r.z || r.top === r.top || r.right === r.right || r.bottom === r.bottom || r.left === r.left;
 
 /**
  * The rectangles of a frame that differ from the previous one, merged:
@@ -1014,8 +1032,11 @@ export class Painter {
     this.stacked = null;
     /** Above 0 while drawing out of the flow's order: its marks keep their order. */
     this.loose = 0;
-    /** The fixed items met in the layer being drawn, drawn after it (null: none). @type {Stacked[] | null} */
-    this.pinned = null;
+    /** The viewport of the layer being drawn, which places and clips its fixed items. */
+    this.width = 0;
+    this.height = 0;
+    /** Where the drawing of the next item starts, when it takes in what comes before it (-1: at the item). */
+    this.lead = -1;
     /** The items drawing the focus ring a focused item hands on (`ring: false`), this frame; null: none. @type {Item[] | null} */
     this.ringed = null;
     /** The scrollport a sticky item is held in, left, top, right, bottom: the nearest Scroll's (`portOf`), else the viewport. */
@@ -1051,6 +1072,7 @@ export class Painter {
     frame.reset();
     marks.reset();
     this.stacked = null;
+    this.lead = -1;
     this.loose = 0;
     this.hits.reset();
     this.covers.reset();
@@ -1065,15 +1087,12 @@ export class Painter {
     frame.enter(0, 0, page, state.height);
     this.viewport(page, state.height);
     this.ringed = handed(state);
-    this.pinned = null;
     this.visit(root, 0, -state.page, 0);
-    this.pin(page, state.height);
     frame.leave();
     this.right = state.width;
     frame.enter(0, 0, state.width, state.height);
     this.viewport(state.width, state.height);
     this.visit(overlay, 0, 0, 0);
-    this.pin(state.width, state.height);
     frame.leave();
     if (limit > 0) {
       const h = state.height;
@@ -1095,12 +1114,12 @@ export class Painter {
   /**
    * Draws an item with its border box at `x0`, `top0` (layout's; the paint
    * snaps them). Items paint in tree order, except stacking contexts (an
-   * item with a z, or an opacity below 1, and the page and the overlay):
-   * the contexts met inside one with a negative z paint over its own box
-   * and under its children, those with a positive z over its children, each
-   * in z order and equal ones in tree order; a z of 0 (or an opacity alone)
-   * paints in place. Hit regions follow the painting order, so the topmost
-   * takes the pointer.
+   * item with a z, or an opacity below 1, a fixed one, and the page and the
+   * overlay): the contexts met inside one with a negative z paint over its
+   * own box and under its children, those with a positive z over its
+   * children, each in z order and equal ones in tree order; a z of 0 (or an
+   * opacity alone, or a fixed item without a z) paints in place. Hit
+   * regions follow the painting order, so the topmost takes the pointer.
    * @param {Item} item @param {number} x0 @param {number} top0 @param {number} depth
    */
   visit(item, x0, top0, depth) {
@@ -1179,7 +1198,8 @@ export class Painter {
     const input = kind === EDIT || kind === ACTION;
     const state = this.state;
     const frame = this.frame;
-    const o = frame.n;
+    const o = this.lead < 0 ? frame.n : this.lead;
+    this.lead = -1;
     const t = frame.t;
     // An opacity below 1 composites the item as a layer, unless it draws
     // one fill and nothing else (an empty box with a background, no border,
@@ -1189,7 +1209,7 @@ export class Painter {
     const alone = r.opacity < 1 && item.first === null && holds(item) && r.bw === 0 && r.shColor === -1 && r.grad === null && !focusedBox;
     const layered = r.opacity < 1 && !alone;
     const bg = alone ? faded(r.bg, r.opacity) : r.bg;
-    const context = depth === 0 || r.opacity < 1 || r.z === r.z || r.tf;
+    const context = depth === 0 || r.opacity < 1 || r.z === r.z || r.tf || r.fixed;
     const loose = loosened(r);
     if (loose) this.loose++;
     /** @type {Stacked[] | null} */
@@ -1330,65 +1350,85 @@ export class Painter {
    * @param {Item} c @param {number} x0 @param {number} top0 @param {number} depth
    */
   child(c, x0, top0, depth) {
-    if (c.r.fixed) {
-      // Placed against the viewport after its layer, over its scroll and clips.
-      (this.pinned ??= []).push(new Stacked(c, x0, top0, depth, 0, 0, 0, 0));
-      return;
-    }
     const z = c.r.z;
     if (z === z && z !== 0) {
       if (z > 0) (this.stacked ??= []).push(new Stacked(c, x0, top0, depth, this.left, this.top, this.right, this.bottom));
       return;
     }
-    this.visit(c, x0, top0, depth);
+    if (c.r.fixed) this.pin(c, x0, top0, depth);
+    else this.visit(c, x0, top0, depth);
   }
 
   /**
-   * Draws the fixed items met in a layer, in z order (equal ones in tree
-   * order), placed by their insets against the viewport (`width` ×
-   * `height`; without an inset on an axis, where the flow put them), clipped
-   * to it alone.
-   * @param {number} width @param {number} height
+   * Draws a fixed item in its context's order, placed by its insets against the
+   * viewport (without an inset on an axis, where the flow put it) and
+   * clipped to it alone: the clips and transforms around it are left while
+   * it is drawn, and entered again after; the opacities around it stay.
+   * @param {Item} c @param {number} x0 @param {number} top0 where the flow put it @param {number} depth
    */
-  pin(width, height) {
-    const list = this.pinned;
-    this.pinned = null;
-    if (list === null) return;
-    list.sort((a, b) => (a.item.r.z || 0) - (b.item.r.z || 0));
-    const { left: l, top: t, right: rt, bottom: b } = this;
-    for (const s of list) {
-      const c = s.item;
-      pinAt(c, width, height, s.x0, s.top0);
-      const x0 = PLACE[0];
-      const top0 = PLACE[1];
-      this.left = 0;
-      this.top = 0;
-      this.right = width;
-      this.bottom = height;
-      this.frame.enter(0, 0, width, height);
-      this.loose++;
-      this.visit(c, x0, top0, s.depth);
-      this.loose--;
-      this.frame.leave();
-      // What a fixed item holds may be fixed too: after it.
-      if (this.pinned !== null) this.pin(width, height);
+  pin(c, x0, top0, depth) {
+    const frame = this.frame;
+    const space = this.space;
+    const { left: l, top: t, right: rt, bottom: b, width, height } = this;
+    const [pl, pt, pr, pb] = this.port;
+    const around = frame.open.slice(1);
+    const { mat, inv, bent } = space;
+    for (let i = 0; i < around.length; i++) frame.leave();
+    // It is drawn again when the opacities around it change.
+    if (around.length > 0) this.lead = frame.n;
+    let layers = 0;
+    for (const at of around)
+      if (frame.ops[at] === LAYER) {
+        frame.again(at);
+        layers++;
+      }
+    if (bent) {
+      space.mat = Float64Array.of(1, 0, 0, 1, 0, 0);
+      space.inv = Float64Array.of(1, 0, 0, 1, 0, 0);
+      space.bent = false;
     }
+    this.left = 0;
+    this.top = 0;
+    this.right = width;
+    this.bottom = height;
+    this.viewport(width, height);
+    pinAt(c, width, height, x0, top0);
+    frame.enter(0, 0, width, height);
+    this.visit(c, PLACE[0], PLACE[1], depth);
+    frame.leave();
+    this.lead = -1;
+    for (; layers > 0; layers--) frame.leave();
+    for (const at of around) frame.again(at);
+    space.mat = mat;
+    space.inv = inv;
+    space.bent = bent;
     this.left = l;
     this.top = t;
     this.right = rt;
     this.bottom = b;
+    const port = this.port;
+    port[0] = pl;
+    port[1] = pt;
+    port[2] = pr;
+    port[3] = pb;
   }
 
-  /** Holds sticky items in the viewport, `width` by `height`, until a Scroll's scrollport. @param {number} width @param {number} height */
+  /** Holds sticky items in the viewport, `width` by `height`, until a Scroll's scrollport, and places the fixed ones against it. @param {number} width @param {number} height */
   viewport(width, height) {
+    this.width = width;
+    this.height = height;
     const port = this.port;
     port[0] = port[1] = 0;
     port[2] = width;
     port[3] = height;
   }
 
-  /** Draws a stacked context in the clip it was met in. @param {Stacked} s */
+  /** Draws a stacked context, in the clip it was met in unless it is fixed. @param {Stacked} s */
   stack(s) {
+    if (s.item.r.fixed) {
+      this.pin(s.item, s.x0, s.top0, s.depth);
+      return;
+    }
     const { left: l, top: tp, right: rt, bottom: b } = this;
     this.frame.enter(s.left, s.top, s.right, s.bottom);
     this.left = s.left;
@@ -1445,7 +1485,7 @@ export class Painter {
       rt = Math.min(rt, x + w - r.bR);
       b = Math.min(b, bottom - r.bB);
     }
-    if (rt <= l || b <= t) return;
+    if ((rt <= l || b <= t) && !item.pins) return;
     const scale = this.state.scale;
     for (let c = item.first; c !== null; c = c.next) {
       if (!active(c)) continue;
@@ -1454,7 +1494,7 @@ export class Painter {
       const cx0 = x0 + c.x - dx;
       const ct0 = top0 + c.y - dy;
       if (cr.z < 0) found.push(new Stacked(c, cx0, ct0, depth + 1, l, t, rt, b));
-      else if (cr.z !== cr.z && !(cr.opacity < 1) && !cr.tf && c.sunk) {
+      else if (cr.z !== cr.z && !(cr.opacity < 1) && !cr.tf && !cr.fixed && c.sunk) {
         const cx = Math.round(cx0 * scale) / scale;
         const ct = Math.round(ct0 * scale) / scale;
         this.sink(c, cx0, ct0, cx, ct, Math.round((cx0 + c.w) * scale) / scale - cx, Math.round((ct0 + c.h) * scale) / scale, depth + 1, l, t, rt, b, found);
