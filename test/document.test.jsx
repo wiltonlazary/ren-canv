@@ -454,7 +454,7 @@ describe('ren canv document', () => {
           <Edit ref={at('field')} value="one two" />
           <View prevent="pointerdown" {...on}>
             <Action ref={at('go')} text="go" onPress={() => seen.push('press')} />
-            <Edit ref={at('edit')} value="other" />
+            <Edit ref={at('edit')} value="other" prevent="pointerdown" />
             <Label ref={at('text')} text="some text" selectable />
             <View ref={at('box')} tabIndex={0} style={{ height: 20 }} />
           </View>
@@ -485,6 +485,37 @@ describe('ren canv document', () => {
       assert.equal(doc.focused, refs.free, 'outside it a press focuses');
       doc.close();
     }
+  });
+
+  it('keeps the focus and the caret of an Edit pressed under prevent="pointerdown", which its own prevent alone keeps from it', () => {
+    const doc = new Document(mono, { width: 300, height: 200 });
+    /** @type {any} */
+    const refs = {};
+    const at = (/** @type {string} */ k) => (/** @type {any} */ n) => (refs[k] = n);
+    /** @type {string[]} */
+    const seen = [];
+    render(() => (
+      <View prevent="pointerdown" onPointerDown={(/** @type {any} */ e) => seen.push(`${e.defaultPrevented}`)} style={{ fontSize: 10, lineHeight: 2, padding: 20 }}>
+        <Edit ref={at('field')} value="one two" style={{ padding: 0, borderWidth: 0 }} />
+        <View prevent="pointerdown"><Edit ref={at('kept')} value="kept" prevent={['pointerdown']} style={{ padding: 0, borderWidth: 0 }} /></View>
+      </View>
+    ), doc);
+    doc.present();
+    const press = (/** @type {number} */ x, /** @type {number} */ y) => {
+      doc.press(x, y);
+      doc.release(x, y);
+    };
+    // Each character is 5 wide, from x 20.
+    const field = refs.field.getBoundingClientRect();
+    press(35, field.y + field.height / 2);
+    assert.deepEqual([doc.focused === refs.field, doc.caret], [true, 3], 'the Edit takes the focus, and the caret goes where it was pressed');
+    press(5, 5);
+    assert.deepEqual([doc.focused === refs.field, doc.caret], [true, 3], "the box's padding takes neither");
+    const own = refs.kept.getBoundingClientRect();
+    press(own.x + 10, own.y + own.height / 2);
+    assert.deepEqual([doc.focused === refs.field, doc.caret], [true, 3], 'nor an Edit that names it itself');
+    assert.deepEqual(seen, ['false', 'true', 'true'], 'as the handlers hear it');
+    doc.close();
   });
 
   it('leaves the selection of an opened text under prevent="pointerdown" as it is', () => {

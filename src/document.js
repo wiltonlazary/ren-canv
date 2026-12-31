@@ -238,14 +238,16 @@ export class Key {
 
 /**
  * Whether an item, or one above it, names a default action in its `prevent`
- * (a name, names split by spaces or a list; true is press and submit).
+ * (a name, names split by spaces or a list; true is press and submit). An
+ * Edit pressed is asked alone: one around it naming `pointerdown` (a field's
+ * box, for its padding) leaves it its focus and caret.
  * @param {Item | null} item @param {string} name
  */
 const prevents = (item, name) => {
   for (let n = item; n !== null; n = n.parent) {
     const p = n.other === null ? undefined : n.other.get('prevent');
-    if (p == null || p === false) continue;
-    if (p === true ? name === 'press' || name === 'submit' : (Array.isArray(p) ? p.map(String) : String(p).split(/\s+/)).includes(name)) return true;
+    if (p == null || p === false ? false : p === true ? name === 'press' || name === 'submit' : (Array.isArray(p) ? p.map(String) : String(p).split(/\s+/)).includes(name)) return true;
+    if (name === 'pointerdown' && n === item && n.kind === EDIT) return false;
   }
   return false;
 };
