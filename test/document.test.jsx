@@ -453,7 +453,7 @@ describe('ren canv document', () => {
         <View style={{ fontSize: 10, lineHeight: 2 }}>
           <Edit ref={at('field')} value="one two" />
           <View prevent="pointerdown" {...on}>
-            <Action ref={at('go')} text="go" onPress={() => seen.push('press')} />
+            <Action ref={at('go')} text="go" prevent="pointerdown" onPress={() => seen.push('press')} />
             <Edit ref={at('edit')} value="other" prevent="pointerdown" />
             <Label ref={at('text')} text="some text" selectable />
             <View ref={at('box')} tabIndex={0} style={{ height: 20 }} />
@@ -487,7 +487,7 @@ describe('ren canv document', () => {
     }
   });
 
-  it('keeps the focus and the caret of an Edit pressed under prevent="pointerdown", which its own prevent alone keeps from it', () => {
+  it('leaves an Edit and an Action under prevent="pointerdown" their own press, which their own prevent alone cancels', () => {
     const doc = new Document(mono, { width: 300, height: 200 });
     /** @type {any} */
     const refs = {};
@@ -498,6 +498,7 @@ describe('ren canv document', () => {
       <View prevent="pointerdown" onPointerDown={(/** @type {any} */ e) => seen.push(`${e.defaultPrevented}`)} style={{ fontSize: 10, lineHeight: 2, padding: 20 }}>
         <Edit ref={at('field')} value="one two" style={{ padding: 0, borderWidth: 0 }} />
         <View prevent="pointerdown"><Edit ref={at('kept')} value="kept" prevent={['pointerdown']} style={{ padding: 0, borderWidth: 0 }} /></View>
+        <Action ref={at('go')}><Label ref={at('text')} text="go" /></Action>
       </View>
     ), doc);
     doc.present();
@@ -514,7 +515,10 @@ describe('ren canv document', () => {
     const own = refs.kept.getBoundingClientRect();
     press(own.x + 10, own.y + own.height / 2);
     assert.deepEqual([doc.focused === refs.field, doc.caret], [true, 3], 'nor an Edit that names it itself');
-    assert.deepEqual(seen, ['false', 'true', 'true'], 'as the handlers hear it');
+    const go = refs.text.getBoundingClientRect();
+    press(go.x + 2, go.y + go.height / 2);
+    assert.equal(doc.focused, refs.go, 'an Action takes the focus, pressed on what it holds');
+    assert.deepEqual(seen, ['false', 'true', 'true', 'false'], 'as the handlers hear it');
     doc.close();
   });
 

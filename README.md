@@ -433,9 +433,10 @@ canvases: the event names, fields and semantics are the DOM's.
   that names `pointerdown` (or under one that does) leaves the focus, the
   caret and the selection where they are, as one a handler prevents, and
   still presses an Action; its handlers hear `defaultPrevented` true, and it
-  needs none (a worker's handler cannot prevent it). An Edit pressed keeps its
-  focus and caret unless it names `pointerdown` itself, so a field's box can
-  name it for its padding. Over an item that names `contextmenu` (or under one that does), the browser's context menu stays
+  needs none (a worker's handler cannot prevent it). What takes the focus
+  keeps its own press: an Edit's, an Action's and that on what it holds is
+  cancelled by its own `prevent` alone, so a field's box can name it for its
+  padding. Over an item that names `contextmenu` (or under one that does), the browser's context menu stays
   away, for the app's own (`cancels(type, x, y)` answers for a point);
   elsewhere the `behavior` decides (§Behavior: an app keeps it in an Edit
   only; `menu(x, y)` answers).
